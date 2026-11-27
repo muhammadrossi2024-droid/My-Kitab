@@ -28,17 +28,23 @@ export default function RevisionQuiz() {
   const [folderFilter, setFolderFilter] = useState("");
   const [allCards, setAllCards] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState(null);
   const [questions, setQuestions] = useState(null); // null until "Start quiz"
   const [index, setIndex] = useState(0);
   const [flipped, setFlipped] = useState(false);
   const [score, setScore] = useState(0);
 
   useEffect(() => {
-    Promise.all([listFolders(user.uid), listCards(user.uid)]).then(([f, c]) => {
-      setFolders(f);
-      setAllCards(c);
-      setLoading(false);
-    });
+    Promise.all([listFolders(user.uid), listCards(user.uid)])
+      .then(([f, c]) => {
+        setFolders(f);
+        setAllCards(c);
+        setLoading(false);
+      })
+      .catch((err) => {
+        setLoadError(err.message || "Couldn't load your flashcards.");
+        setLoading(false);
+      });
   }, [user.uid]);
 
   const flatFolders = flattenFolders(folders);
@@ -61,6 +67,17 @@ export default function RevisionQuiz() {
     return (
       <div className="page-library">
         <div className="loading-state">Loading…</div>
+      </div>
+    );
+  }
+
+  if (loadError) {
+    return (
+      <div className="page-library">
+        <div className="empty-state">{loadError}</div>
+        <Link to="/my-kitab" className="btn" style={{ marginTop: 4 }}>
+          ‹ Back to My Library
+        </Link>
       </div>
     );
   }

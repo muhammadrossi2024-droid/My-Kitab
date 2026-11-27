@@ -28,6 +28,7 @@ import MyDuas from "./pages/MyDuas.jsx";
 import MyKitab from "./pages/MyKitab.jsx";
 import MyKitabViewer from "./pages/MyKitabViewer.jsx";
 import PhotoNoteEditor from "./pages/PhotoNoteEditor.jsx";
+import FolderExport from "./pages/FolderExport.jsx";
 import RevisionToday from "./pages/RevisionToday.jsx";
 import RevisionQuiz from "./pages/RevisionQuiz.jsx";
 import RevisionProgress from "./pages/RevisionProgress.jsx";
@@ -136,6 +137,14 @@ export default function App() {
                 element={
                   <PremiumGate>
                     <PhotoNoteEditor />
+                  </PremiumGate>
+                }
+              />
+              <Route
+                path="/my-kitab/export/:folderId"
+                element={
+                  <PremiumGate>
+                    <FolderExport />
                   </PremiumGate>
                 }
               />

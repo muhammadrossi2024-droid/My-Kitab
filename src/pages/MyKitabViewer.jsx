@@ -5,6 +5,7 @@ import { NotebookPen, X } from "lucide-react";
 import { getPdf } from "../utils/myKitabDb.js";
 import { openPdfDocument } from "../utils/pdfExtract.js";
 import { listNotesBySourceKey } from "../utils/notesDb.js";
+import { recordView } from "../utils/recentlyViewed.js";
 import NoteEditor from "../components/NoteEditor.jsx";
 
 const MIN_ZOOM = 1;
@@ -98,6 +99,7 @@ export default function MyKitabViewer() {
         return;
       }
       setRecord(rec);
+      recordView({ type: "pdf", id: rec.id, title: rec.title, href: `/my-kitab/${rec.id}` });
     });
     setNotesByRef(new Map());
     setNotePageOpen(null);

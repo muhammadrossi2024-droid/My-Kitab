@@ -33,6 +33,7 @@ function last30Days(dailyStats) {
 export default function RevisionProgress() {
   const { user } = useAuth();
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState(null);
   const [meta, setMeta] = useState(null);
   const [dailyStats, setDailyStats] = useState([]);
   const [allReviews, setAllReviews] = useState([]);
@@ -82,7 +83,10 @@ export default function RevisionProgress() {
       setGoalInput(String(metaData.weeklyGoal));
       setLoading(false);
     }
-    load().catch(() => setLoading(false));
+    load().catch((err) => {
+      setLoadError(err.message || "Couldn't load your progress.");
+      setLoading(false);
+    });
     return () => {
       cancelled = true;
     };
@@ -155,6 +159,17 @@ export default function RevisionProgress() {
     return (
       <div className="page-library">
         <div className="loading-state">Loading…</div>
+      </div>
+    );
+  }
+
+  if (loadError) {
+    return (
+      <div className="page-library">
+        <div className="empty-state">{loadError}</div>
+        <Link to="/my-kitab" className="btn" style={{ marginTop: 4 }}>
+          ‹ Back to My Library
+        </Link>
       </div>
     );
   }

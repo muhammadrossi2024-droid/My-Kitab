@@ -11,6 +11,7 @@ import {
   Layers,
   List,
   Move,
+  Printer,
   RotateCcw,
   TrendingUp,
 } from "lucide-react";
@@ -26,6 +27,7 @@ import { listItems, updateItem, deleteItemPermanently } from "../utils/hubItemsD
 import {
   MAX_FOLDER_DEPTH,
   deleteFolderCascade,
+  flattenFolders,
   folderPath,
   listFolders,
   listRecentlyDeletedFolders,
@@ -35,7 +37,9 @@ import {
 } from "../utils/hubDb.js";
 import { migrateLegacyAlbumsToFolders } from "../utils/hubMigrate.js";
 import { extractPdfPages } from "../utils/pdfExtract.js";
-import { searchMyKitab } from "../utils/myKitabSearch.js";
+import { searchHub } from "../utils/hubSearch.js";
+import { getRecentlyViewed } from "../utils/recentlyViewed.js";
+import { cacheRecentItems, getCachedRecentItems } from "../utils/hubOffline.js";
 import { fetchSurahJson } from "../utils/offline.js";
 import { listCards } from "../utils/cardsDb.js";
 import { isDue } from "../utils/sm2.js";
@@ -290,7 +294,7 @@ export default function MyKitab() {
 
   const [folders, setFolders] = useState([]);
   const [foldersLoading, setFoldersLoading] = useState(true);
-  const [folderError, setFolderError] = useState(null);
+  const [pageError, setPageError] = useState(null);
   const [activeFolderId, setActiveFolderId] = useState(null); // null = "My Library" root
   const [view, setView] = useState(() => {
     try {
@@ -312,6 +316,7 @@ export default function MyKitab() {
   const [noteModalTarget, setNoteModalTarget] = useState(null); // a saved-ayah item, while its note editor is open
   const [makeCardTarget, setMakeCardTarget] = useState(null); // a note, while MakeFlashcardModal is open for it
   const [dueCount, setDueCount] = useState(0);
+  const [recentlyViewed] = useState(() => getRecentlyViewed());
   const [showDailyAyah, setShowDailyAyah] = useState(() => {
     try {
       return localStorage.getItem(DAILY_AYAH_HIDDEN_KEY) !== "true";
@@ -324,6 +329,11 @@ export default function MyKitab() {
   const [query, setQuery] = useState("");
   const [results, setResults] = useState(null);
   const [searching, setSearching] = useState(false);
+  const [searchError, setSearchError] = useState(null);
+  const [searchFolderFilter, setSearchFolderFilter] = useState("");
+  const [searchTagFilter, setSearchTagFilter] = useState("");
+  const [searchTypeFilter, setSearchTypeFilter] = useState("");
+  const [searchDateFilter, setSearchDateFilter] = useState("");
   const debounceRef = useRef(null);
   const requestIdRef = useRef(0);
 
@@ -351,7 +361,21 @@ export default function MyKitab() {
   }
 
   async function refreshItems() {
-    setItems(await listItems(user.uid));
+    try {
+      const fresh = await listItems(user.uid);
+      setItems(fresh);
+      // Keep the offline cache fresh with whatever's most recently
+      // touched, so photo notes/saved ayahs are still browsable (read
+      // only) without a connection — see utils/hubOffline.js.
+      cacheRecentItems(fresh.slice(0, 20));
+    } catch (err) {
+      const cached = await getCachedRecentItems();
+      if (cached.length > 0) {
+        setItems(cached);
+      } else {
+        throw err;
+      }
+    }
   }
 
   async function refreshDueCount() {
@@ -363,16 +387,16 @@ export default function MyKitab() {
     migrateLegacyAlbumsToFolders(user.uid)
       .catch(() => {})
       .then(() => {
-        refreshFolders().catch((err) => setFolderError(err.message));
+        refreshFolders().catch((err) => setPageError(err.message));
         refreshRecentlyDeleted().catch(() => {});
         purgeExpiredDeletions(user.uid)
           .then(() => refreshRecentlyDeleted().catch(() => {}))
           .catch(() => {});
       });
-    refreshList();
-    refreshNotes();
-    refreshItems().catch(() => {});
-    refreshDueCount().catch(() => {});
+    refreshList().catch((err) => setPageError(err.message));
+    refreshNotes().catch((err) => setPageError(err.message));
+    refreshItems().catch((err) => setPageError(err.message));
+    refreshDueCount().catch(() => {}); // the due-count badge is a convenience, not worth a banner on its own
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -381,19 +405,33 @@ export default function MyKitab() {
     if (!query.trim()) {
       setResults(null);
       setSearching(false);
+      setSearchError(null);
       return;
     }
     setSearching(true);
+    setSearchError(null);
     const requestId = ++requestIdRef.current;
     debounceRef.current = setTimeout(async () => {
-      const res = await searchMyKitab(query);
-      if (requestIdRef.current === requestId) {
-        setResults(res);
-        setSearching(false);
+      try {
+        const res = await searchHub(user.uid, query, {
+          folderId: searchFolderFilter || null,
+          tag: searchTagFilter || null,
+          type: searchTypeFilter || null,
+          datePreset: searchDateFilter || null,
+        });
+        if (requestIdRef.current === requestId) {
+          setResults(res);
+          setSearching(false);
+        }
+      } catch (err) {
+        if (requestIdRef.current === requestId) {
+          setSearchError(err.message || "Search couldn't complete.");
+          setSearching(false);
+        }
       }
     }, 300);
     return () => clearTimeout(debounceRef.current);
-  }, [query]);
+  }, [query, searchFolderFilter, searchTagFilter, searchTypeFilter, searchDateFilter, user.uid]);
 
   function changeView(next) {
     setView(next);
@@ -563,7 +601,7 @@ export default function MyKitab() {
     try {
       await deleteFolderCascade(user.uid, target.id);
     } catch (err) {
-      setFolderError(err.message || "Couldn't delete this folder.");
+      setPageError(err.message || "Couldn't delete this folder.");
     }
     setDeleteFolderTarget(null);
     const fresh = await refreshFolders();
@@ -654,6 +692,32 @@ export default function MyKitab() {
         </button>
       )}
 
+      {recentlyViewed.length > 0 && (
+        <div className="card continue-reading-card">
+          <div className="form-row-label" style={{ marginBottom: 10 }}>
+            Continue where you left off
+          </div>
+          <Link to={recentlyViewed[0].href} className="continue-reading-main">
+            {recentlyViewed[0].type === "pdf" ? (
+              <FileText size={18} strokeWidth={2} />
+            ) : (
+              <Camera size={18} strokeWidth={2} />
+            )}
+            <span>{recentlyViewed[0].title}</span>
+          </Link>
+          {recentlyViewed.length > 1 && (
+            <div className="recently-viewed-row">
+              {recentlyViewed.slice(1, 6).map((entry) => (
+                <Link to={entry.href} className="recently-viewed-chip" key={`${entry.type}-${entry.id}`}>
+                  {entry.type === "pdf" ? <FileText size={12} strokeWidth={2} /> : <Camera size={12} strokeWidth={2} />}
+                  {entry.title}
+                </Link>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
+
       <div className="card revision-entry-card">
         <div className="revision-entry-row">
           <Link to="/my-kitab/revision" className="btn btn-primary revision-entry-btn">
@@ -701,7 +765,7 @@ export default function MyKitab() {
           </div>
         </div>
 
-        {folderError && <p className="folder-form-error">{folderError}</p>}
+        {pageError && <p className="folder-form-error">{pageError}</p>}
 
         <div className="hub-breadcrumbs">
           <button
@@ -724,6 +788,12 @@ export default function MyKitab() {
             </span>
           ))}
         </div>
+
+        {activeFolder && (
+          <Link to={`/my-kitab/export/${activeFolder.id}`} className="hub-export-link">
+            <Printer size={13} strokeWidth={2} /> Export "{activeFolder.name}" to PDF
+          </Link>
+        )}
 
         {recentlyDeleted.length > 0 && (
           <button
@@ -960,45 +1030,71 @@ export default function MyKitab() {
       <div className="card">
         <div className="form-row-label">Search your library</div>
         <p style={{ color: "var(--text-muted)", marginBottom: 16 }}>
-          Search only looks inside the PDFs you've uploaded above.
+          Searches PDF titles and content, notes, photo notes (including their scanned text), tags, and saved ayahs.
         </p>
 
         <input
           className="search-input"
-          placeholder="Search your uploaded PDFs"
+          placeholder="Search everything in your library"
           value={query}
           onChange={(e) => setQuery(e.target.value)}
         />
 
-        {searching && <div className="loading-state">Searching your PDFs…</div>}
+        <div className="search-filter-row">
+          <select className="select-input" value={searchTypeFilter} onChange={(e) => setSearchTypeFilter(e.target.value)}>
+            <option value="">All types</option>
+            <option value="pdf">PDFs</option>
+            <option value="note">Notes</option>
+            <option value="photo">Photo notes</option>
+            <option value="ayah">Saved ayahs</option>
+          </select>
+          <select className="select-input" value={searchFolderFilter} onChange={(e) => setSearchFolderFilter(e.target.value)}>
+            <option value="">All folders</option>
+            {flattenFolders(folders).map(({ folder, depth }) => (
+              <option key={folder.id} value={folder.id}>
+                {"— ".repeat(depth)}
+                {folder.emoji} {folder.name}
+              </option>
+            ))}
+          </select>
+          <select className="select-input" value={searchDateFilter} onChange={(e) => setSearchDateFilter(e.target.value)}>
+            <option value="">Any time</option>
+            <option value="today">Today</option>
+            <option value="week">This week</option>
+            <option value="month">This month</option>
+          </select>
+          <input
+            className="select-input search-filter-tag-input"
+            placeholder="Filter by tag…"
+            value={searchTagFilter}
+            onChange={(e) => setSearchTagFilter(e.target.value)}
+          />
+        </div>
 
-        {!searching && results && results.length === 0 && (
-          <div className="empty-state">No matching content found in your uploaded PDFs.</div>
+        {searching && <div className="loading-state">Searching…</div>}
+
+        {!searching && searchError && <div className="empty-state">{searchError}</div>}
+
+        {!searching && !searchError && results && results.length === 0 && (
+          <div className="empty-state">No matches found.</div>
         )}
 
-        {!searching && results && results.length > 0 && (
+        {!searching && !searchError && results && results.length > 0 && (
           <div className="mykitab-result-list">
-            {results.map((r, i) => (
-              <Link
-                to={`/my-kitab/${r.pdfId}?page=${r.pageNumber}&q=${encodeURIComponent(r.matchText)}`}
-                className="mykitab-result"
-                key={`${r.pdfId}-${r.pageNumber}-${i}`}
-              >
+            {results.map((r) => (
+              <Link to={r.href} className="mykitab-result" key={`${r.type}-${r.id}-${r.href}`}>
                 <div className="mykitab-result-ref">
-                  {r.pdfTitle} · page {r.pageNumber}
+                  <span className={"search-result-type search-result-type-" + r.type}>{r.type}</span>
+                  {r.title}
                 </div>
-                <p className="mykitab-result-excerpt">{r.excerpt}</p>
+                {r.snippet && <p className="mykitab-result-excerpt">{r.snippet}</p>}
               </Link>
             ))}
           </div>
         )}
 
-        {!query.trim() && (
-          <div className="empty-state">
-            {pdfs.length === 0
-              ? "Add a PDF above, then search its contents here."
-              : "Type a word or phrase to search across your uploaded PDFs."}
-          </div>
+        {!query.trim() && !searchError && (
+          <div className="empty-state">Type a word or phrase to search across everything in your library.</div>
         )}
       </div>
 

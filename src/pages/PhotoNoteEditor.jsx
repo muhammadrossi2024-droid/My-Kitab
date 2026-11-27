@@ -16,6 +16,7 @@ import { uploadPhotoBlob, fetchPhotoBlob } from "../utils/hubStorage.js";
 import { compressImageFile, generateThumb, renderAdjustedImage } from "../utils/imageTools.js";
 import { runOcr } from "../utils/ocr.js";
 import { surahMeta } from "../data/surahMeta.js";
+import { recordView } from "../utils/recentlyViewed.js";
 import ConfirmDialog from "../components/ConfirmDialog.jsx";
 import FolderSelect from "../components/hub/FolderSelect.jsx";
 import TagEditor from "../components/hub/TagEditor.jsx";
@@ -112,6 +113,12 @@ export default function PhotoNoteEditor() {
         setFolderId(loaded.folderId ?? null);
         setAyahRef(loaded.ayahRef || null);
         setLoading(false);
+        recordView({
+          type: "photo",
+          id: loaded.id,
+          title: loaded.title || "Untitled photo note",
+          href: `/my-kitab/photo/${loaded.id}`,
+        });
       })
       .catch((err) => {
         if (!cancelled) {

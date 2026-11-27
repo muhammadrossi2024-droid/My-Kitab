@@ -5781,3 +5781,229 @@ a {
     grid-template-columns: repeat(6, 1fr);
   }
 }
+
+/* ==========================================================================
+   Revision Hub — Stage 6 (Polish: global search, continue reading, offline
+   banners, folder export). Same .page-library purple scoping throughout.
+   ========================================================================== */
+
+.search-filter-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 10px 0 14px;
+}
+
+.search-filter-row .select-input,
+.search-filter-tag-input {
+  flex: 1;
+  min-width: 110px;
+}
+
+.search-result-type {
+  display: inline-block;
+  padding: 1px 7px;
+  margin-right: 8px;
+  border-radius: 999px;
+  background: var(--chip-bg);
+  color: var(--text-muted);
+  font-size: 0.68rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.02em;
+}
+
+.search-result-type-ayah {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.continue-reading-main {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  border: 1.5px solid var(--card-library);
+  border-radius: 12px;
+  background: var(--bg);
+  color: var(--text);
+  text-decoration: none;
+  font-weight: 600;
+}
+
+.recently-viewed-row {
+  display: flex;
+  gap: 8px;
+  overflow-x: auto;
+  margin-top: 10px;
+  padding-bottom: 2px;
+}
+
+.recently-viewed-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  flex-shrink: 0;
+  padding: 6px 12px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--bg-elevated);
+  color: var(--text-muted);
+  font-size: 0.78rem;
+  text-decoration: none;
+  white-space: nowrap;
+  max-width: 180px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.hub-export-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 10px;
+  color: var(--text-muted);
+  font-size: 0.8rem;
+  text-decoration: underline;
+}
+
+.offline-banner {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 16px;
+  color: var(--text-muted);
+  font-size: 0.86rem;
+}
+
+.offline-rating-note {
+  width: 100%;
+  text-align: center;
+  color: var(--text-muted);
+  font-size: 0.86rem;
+  margin: 0;
+}
+
+/* Folder export / print */
+.folder-export-toolbar {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 16px;
+}
+
+.folder-export-sheet {
+  background: var(--bg-elevated);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  padding: 24px;
+}
+
+.folder-export-header {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 18px;
+  padding-bottom: 14px;
+  border-bottom: 2px solid var(--border);
+}
+
+.folder-export-emoji {
+  font-size: 1.8rem;
+}
+
+.folder-export-header h1 {
+  font-size: 1.4rem;
+  margin: 0;
+}
+
+.folder-export-empty {
+  color: var(--text-muted);
+}
+
+.folder-export-section {
+  margin-bottom: 24px;
+}
+
+.folder-export-section h2 {
+  font-size: 1rem;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  color: var(--text-muted);
+  border-bottom: 1px solid var(--border);
+  padding-bottom: 6px;
+  margin-bottom: 12px;
+}
+
+.folder-export-section ul {
+  margin: 0;
+  padding-left: 20px;
+}
+
+.folder-export-reference {
+  font-weight: 700;
+  margin: 0 0 4px;
+}
+
+.folder-export-excerpt {
+  font-style: italic;
+  color: var(--text-muted);
+}
+
+.folder-export-ayah,
+.folder-export-photo-note,
+.folder-export-note {
+  margin-bottom: 16px;
+  padding-bottom: 12px;
+  border-bottom: 1px dashed var(--border);
+}
+
+.folder-export-ayah:last-child,
+.folder-export-photo-note:last-child,
+.folder-export-note:last-child {
+  border-bottom: none;
+}
+
+.folder-export-image-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 8px;
+}
+
+.folder-export-image {
+  max-width: 220px;
+  max-height: 220px;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  object-fit: contain;
+}
+
+@media print {
+  .navbar,
+  .navbar-handle,
+  .top-banner,
+  .audio-mini-player,
+  .no-print {
+    display: none !important;
+  }
+
+  .app-main {
+    padding: 0 !important;
+  }
+
+  .folder-export-sheet {
+    border: none;
+    padding: 0;
+    background: #fff;
+    color: #000;
+  }
+
+  .folder-export-section {
+    page-break-inside: avoid;
+  }
+
+  body {
+    background: #fff;
+  }
+}
