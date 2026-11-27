@@ -12,6 +12,7 @@ import {
   List,
   Move,
   RotateCcw,
+  TrendingUp,
 } from "lucide-react";
 import {
   addPdf,
@@ -48,11 +49,13 @@ import FolderCard from "../components/hub/FolderCard.jsx";
 import MoveToFolderSheet from "../components/hub/MoveToFolderSheet.jsx";
 import StorageImage from "../components/hub/StorageImage.jsx";
 import SavedAyahCard from "../components/hub/SavedAyahCard.jsx";
+import DailyAyahCard from "../components/hub/DailyAyahCard.jsx";
 import MakeFlashcardModal from "../components/hub/MakeFlashcardModal.jsx";
 import NoteEditor from "../components/NoteEditor.jsx";
 import { useLongPress } from "../components/hub/useLongPress.js";
 
 const VIEW_STORAGE_KEY = "mykitab-hub-view";
+const DAILY_AYAH_HIDDEN_KEY = "mykitab-daily-ayah-hidden";
 
 // Fallback for when the PDF has no usable /Title metadata — cleans up a raw
 // filename into something readable instead of showing it as-is: exported
@@ -309,6 +312,13 @@ export default function MyKitab() {
   const [noteModalTarget, setNoteModalTarget] = useState(null); // a saved-ayah item, while its note editor is open
   const [makeCardTarget, setMakeCardTarget] = useState(null); // a note, while MakeFlashcardModal is open for it
   const [dueCount, setDueCount] = useState(0);
+  const [showDailyAyah, setShowDailyAyah] = useState(() => {
+    try {
+      return localStorage.getItem(DAILY_AYAH_HIDDEN_KEY) !== "true";
+    } catch {
+      return true;
+    }
+  });
   const [deleteAyahTarget, setDeleteAyahTarget] = useState(null);
 
   const [query, setQuery] = useState("");
@@ -517,6 +527,36 @@ export default function MyKitab() {
     await refreshItems();
   }
 
+  function hideDailyAyah() {
+    setShowDailyAyah(false);
+    try {
+      localStorage.setItem(DAILY_AYAH_HIDDEN_KEY, "true");
+    } catch {
+      // Non-fatal — it just won't stay hidden across a reload.
+    }
+  }
+
+  function showDailyAyahAgain() {
+    setShowDailyAyah(true);
+    try {
+      localStorage.removeItem(DAILY_AYAH_HIDDEN_KEY);
+    } catch {
+      // Non-fatal.
+    }
+  }
+
+  // The daily-ayah card's own SaveAyahButton needs to know (and update)
+  // the same saved-ayah state the "Saved ayahs" section below reads —
+  // refreshItems() would also work but means a round-trip just to reflect
+  // what we already know happened.
+  function handleDailyAyahSaved() {
+    refreshItems();
+  }
+
+  function handleDailyAyahUnsaved() {
+    refreshItems();
+  }
+
   async function confirmDeleteFolder() {
     if (!deleteFolderTarget) return;
     const target = deleteFolderTarget;
@@ -559,6 +599,9 @@ export default function MyKitab() {
   });
   const visiblePhotoItems = items.filter((i) => i.type === "photo" && i.folderId === activeFolderId);
   const visibleSavedAyahs = items.filter((i) => i.type === "ayah" && i.folderId === activeFolderId);
+  const savedAyahByRef = new Map(
+    items.filter((i) => i.type === "ayah" && i.ayahRef).map((i) => [`${i.ayahRef.surah}:${i.ayahRef.ayah}`, i.id])
+  );
 
   function folderItemCount(folder) {
     return (
@@ -597,6 +640,20 @@ export default function MyKitab() {
         description="Your personal collection of Islamic knowledge — upload PDFs and keep them organized and searchable."
       />
 
+      {showDailyAyah ? (
+        <DailyAyahCard
+          onDismiss={hideDailyAyah}
+          savedByRef={savedAyahByRef}
+          onSaved={(refKey, itemId) => handleDailyAyahSaved(refKey, itemId)}
+          onUnsaved={(refKey) => handleDailyAyahUnsaved(refKey)}
+          locked={false}
+        />
+      ) : (
+        <button type="button" className="daily-ayah-reshow" onClick={showDailyAyahAgain}>
+          + Show ayah of the day
+        </button>
+      )}
+
       <div className="card revision-entry-card">
         <div className="revision-entry-row">
           <Link to="/my-kitab/revision" className="btn btn-primary revision-entry-btn">
@@ -607,6 +664,10 @@ export default function MyKitab() {
           <Link to="/my-kitab/quiz" className="btn revision-entry-btn">
             <HelpCircle size={16} strokeWidth={2} />
             Quick Quiz
+          </Link>
+          <Link to="/my-kitab/progress" className="btn revision-entry-btn">
+            <TrendingUp size={16} strokeWidth={2} />
+            Progress
           </Link>
         </div>
       </div>

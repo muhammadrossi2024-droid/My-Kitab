@@ -30,6 +30,7 @@ import MyKitabViewer from "./pages/MyKitabViewer.jsx";
 import PhotoNoteEditor from "./pages/PhotoNoteEditor.jsx";
 import RevisionToday from "./pages/RevisionToday.jsx";
 import RevisionQuiz from "./pages/RevisionQuiz.jsx";
+import RevisionProgress from "./pages/RevisionProgress.jsx";
 import Settings from "./pages/Settings.jsx";
 import PremiumGate from "./components/PremiumGate.jsx";
 import PremiumOfferScreen from "./components/PremiumOfferScreen.jsx";
@@ -151,6 +152,14 @@ export default function App() {
                 element={
                   <PremiumGate>
                     <RevisionQuiz />
+                  </PremiumGate>
+                }
+              />
+              <Route
+                path="/my-kitab/progress"
+                element={
+                  <PremiumGate>
+                    <RevisionProgress />
                   </PremiumGate>
                 }
               />

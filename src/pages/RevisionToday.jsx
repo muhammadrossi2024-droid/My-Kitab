@@ -4,6 +4,7 @@ import { CalendarCheck } from "lucide-react";
 import { useAuth } from "../context/AuthContext.jsx";
 import { flattenFolders, listFolders } from "../utils/hubDb.js";
 import { listCards, gradeCard } from "../utils/cardsDb.js";
+import { recordReview } from "../utils/progressDb.js";
 import { isDue } from "../utils/sm2.js";
 import SectionHero from "../components/SectionHero.jsx";
 import Flashcard, { RatingButtons } from "../components/hub/Flashcard.jsx";
@@ -51,6 +52,7 @@ export default function RevisionToday() {
 
   async function handleRate(rating) {
     await gradeCard(user.uid, current, rating);
+    await recordReview(user.uid, rating).catch(() => {});
     const key = RATING_KEYS[rating];
     setStats((prev) => ({ ...prev, [key]: prev[key] + 1 }));
     setFlipped(false);

@@ -5488,3 +5488,296 @@ a {
     grid-template-columns: repeat(2, 1fr);
   }
 }
+
+/* ==========================================================================
+   Revision Hub — Stage 5 (Progress: streaks, dashboard, badges, daily ayah).
+   Same .page-library purple scoping as earlier stages.
+   ========================================================================== */
+
+.daily-ayah-card {
+  border-color: var(--card-library);
+}
+
+.daily-ayah-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 10px;
+}
+
+.daily-ayah-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.78rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  color: var(--accent);
+}
+
+.daily-ayah-dismiss {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  border: none;
+  border-radius: 50%;
+  background: none;
+  color: var(--text-muted);
+  cursor: pointer;
+}
+
+.daily-ayah-dismiss:hover {
+  background: var(--chip-bg);
+}
+
+.daily-ayah-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 10px;
+  flex-wrap: wrap;
+}
+
+.daily-ayah-reshow {
+  display: block;
+  margin: 0 auto 16px;
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--text-muted);
+  font-size: 0.8rem;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.progress-badge-toast {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--accent);
+  font-weight: 600;
+  padding: 14px 16px;
+}
+
+.progress-reminder-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding: 14px 16px;
+}
+
+.progress-reminder-card p {
+  margin: 0;
+  color: var(--text-muted);
+}
+
+.progress-streak-row {
+  display: flex;
+  justify-content: space-around;
+  gap: 10px;
+  text-align: center;
+  margin-bottom: 18px;
+}
+
+.progress-stat {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.progress-stat-icon {
+  color: var(--accent);
+}
+
+.progress-stat-value {
+  font-size: 1.6rem;
+  font-weight: 700;
+  line-height: 1;
+}
+
+.progress-stat-label {
+  font-size: 0.74rem;
+  color: var(--text-muted);
+}
+
+.progress-goal-label {
+  font-size: 0.86rem;
+  font-weight: 600;
+  margin-bottom: 6px;
+}
+
+.progress-goal-form {
+  display: flex;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.progress-goal-input {
+  flex: 0 0 90px;
+}
+
+.progress-folder-lists {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 20px;
+}
+
+.progress-folder-list-title {
+  font-size: 0.78rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  color: var(--text-muted);
+  margin-bottom: 8px;
+}
+
+.progress-folder-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 0;
+  border-bottom: 1px solid var(--border);
+  font-size: 0.88rem;
+}
+
+.progress-folder-row:last-child {
+  border-bottom: none;
+}
+
+.progress-folder-count {
+  color: var(--text-muted);
+  font-weight: 600;
+}
+
+.reviews-chart-bars {
+  display: flex;
+  align-items: flex-end;
+  gap: 2px;
+  height: 110px;
+  border-bottom: 1px solid var(--border);
+  padding-bottom: 2px;
+}
+
+.reviews-chart-bar-wrap {
+  position: relative;
+  flex: 1;
+  max-width: 10px;
+  height: 100%;
+  display: flex;
+  align-items: flex-end;
+}
+
+.reviews-chart-bar {
+  width: 100%;
+  max-width: 10px;
+  background: var(--accent);
+  border-radius: 4px 4px 0 0;
+  min-height: 2px;
+}
+
+.reviews-chart-tooltip {
+  position: absolute;
+  bottom: 100%;
+  left: 50%;
+  transform: translateX(-50%);
+  margin-bottom: 6px;
+  padding: 4px 8px;
+  border-radius: 6px;
+  background: var(--text);
+  color: var(--bg);
+  font-size: 0.7rem;
+  line-height: 1.3;
+  white-space: nowrap;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.1s ease;
+  z-index: 2;
+}
+
+.reviews-chart-bar-wrap:hover .reviews-chart-tooltip {
+  opacity: 1;
+}
+
+.reviews-chart-caption {
+  margin-top: 8px;
+  font-size: 0.76rem;
+  color: var(--text-muted);
+  text-align: center;
+}
+
+.juz-grid {
+  display: grid;
+  grid-template-columns: repeat(10, 1fr);
+  gap: 4px;
+}
+
+.juz-cell {
+  aspect-ratio: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 6px;
+  background: var(--chip-bg);
+  color: var(--text-muted);
+  font-size: 0.7rem;
+  font-weight: 600;
+}
+
+.juz-grid-caption {
+  margin-top: 10px;
+  font-size: 0.76rem;
+  color: var(--text-muted);
+}
+
+.badge-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 10px;
+}
+
+.badge-chip {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 10px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  color: var(--text-muted);
+  opacity: 0.55;
+}
+
+.badge-chip.earned {
+  border-color: var(--accent);
+  color: var(--text);
+  opacity: 1;
+}
+
+.badge-chip.earned svg {
+  color: var(--accent);
+}
+
+.badge-chip-label {
+  font-size: 0.82rem;
+  font-weight: 700;
+}
+
+.badge-chip-desc {
+  font-size: 0.72rem;
+  color: var(--text-muted);
+}
+
+@media (max-width: 480px) {
+  .progress-folder-lists {
+    grid-template-columns: 1fr;
+    gap: 14px;
+  }
+
+  .juz-grid {
+    grid-template-columns: repeat(6, 1fr);
+  }
+}

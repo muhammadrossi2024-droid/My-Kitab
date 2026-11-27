@@ -167,6 +167,17 @@ export async function listReviewsForCard(uid, cardId) {
   return snap.docs.map((d) => d.data()).sort((a, b) => b.reviewedAt - a.reviewedAt);
 }
 
+// Every review ever recorded — used by the Progress dashboard (retention
+// rate, reviews-per-day, most/least revised folders). Reviews are never
+// deleted by the folder-delete cascade (see the module comment above), so
+// this is genuinely the full history, not just what's attached to cards
+// that still exist.
+export async function listAllReviews(uid) {
+  requireDb();
+  const snap = await withTimeout(getDocs(reviewsCollection(uid)));
+  return snap.docs.map((d) => d.data());
+}
+
 // --- Folder-delete cascade support (called from hubDb.js) ---------------
 
 export async function softDeleteCardsInFolders(uid, folderIds, deletionBatchId) {

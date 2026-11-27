@@ -160,3 +160,22 @@ export async function pageForJuz(juzNumber) {
   const list = await getJuzPageMap();
   return list.find((j) => j.juz === juzNumber)?.page ?? null;
 }
+
+// Approximates which juz an ayah falls in, for the Progress dashboard's
+// "Hifz progress by juz" — derived from the same page maps rather than a
+// dedicated ayah->juz table, since a juz boundary is defined by its
+// starting *page* and this app already has that mapped precisely. The
+// rare ayah whose juz actually changes mid-page (a juz boundary falling
+// inside a page rather than at its top) can land one juz off; exact to
+// the page, not always to the ayah.
+export async function ayahToJuz(surahNumber, ayahNumber) {
+  const [ayahPageMap, juzPageMap] = await Promise.all([getAyahPageMap(), getJuzPageMap()]);
+  const page = ayahPageMap[`${surahNumber}:${ayahNumber}`];
+  if (!page) return null;
+  let juz = 1;
+  for (const j of juzPageMap) {
+    if (j.page <= page) juz = j.juz;
+    else break;
+  }
+  return juz;
+}
