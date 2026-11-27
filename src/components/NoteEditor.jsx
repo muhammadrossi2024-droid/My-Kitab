@@ -1,8 +1,9 @@
 import { useEffect, useState } from "react";
-import { Plus, X } from "lucide-react";
 import { deleteNote, makeNoteId, saveNote } from "../utils/notesDb.js";
-import { createFolder, flattenFolders, listFolders } from "../utils/hubDb.js";
+import { listFolders } from "../utils/hubDb.js";
 import { useAuth } from "../context/AuthContext.jsx";
+import TagEditor from "./hub/TagEditor.jsx";
+import FolderSelect from "./hub/FolderSelect.jsx";
 
 // The note-taking form itself — shared verbatim by the Quran/Mutoon flip
 // cards (as the card's back face) and the PDF viewer's note popover (which
@@ -22,56 +23,18 @@ export default function NoteEditor({
   const { user } = useAuth();
   const [text, setText] = useState(existing?.text || "");
   const [tags, setTags] = useState(existing?.tags || []);
-  const [tagInput, setTagInput] = useState("");
   const [folderId, setFolderId] = useState(existing?.folderId ?? null);
   const [folders, setFolders] = useState([]);
-  const [addingFolder, setAddingFolder] = useState(false);
-  const [newFolderName, setNewFolderName] = useState("");
   const [saving, setSaving] = useState(false);
 
   useEffect(() => {
     listFolders(user.uid).then(setFolders).catch(() => setFolders([]));
   }, [user.uid]);
 
-  const flatFolders = flattenFolders(folders);
-
-  function commitTag() {
-    const t = tagInput.trim();
-    if (t && !tags.some((existingTag) => existingTag.toLowerCase() === t.toLowerCase())) {
-      setTags([...tags, t]);
-    }
-    setTagInput("");
-  }
-
-  function handleTagKeyDown(e) {
-    if (e.key === "Enter" || e.key === ",") {
-      e.preventDefault();
-      commitTag();
-    } else if (e.key === "Backspace" && !tagInput && tags.length > 0) {
-      setTags(tags.slice(0, -1));
-    }
-  }
-
-  function removeTag(tag) {
-    setTags(tags.filter((t) => t !== tag));
-  }
-
-  async function handleCreateFolder(e) {
-    e.preventDefault();
-    const name = newFolderName.trim();
-    if (!name) return;
-    const folder = await createFolder(user.uid, { name });
-    setFolders((prev) => [...prev, folder]);
-    setFolderId(folder.id);
-    setNewFolderName("");
-    setAddingFolder(false);
-  }
-
   async function handleSave() {
     const trimmed = text.trim();
     if (!trimmed) return;
     setSaving(true);
-    if (tagInput.trim()) commitTag();
     const note = {
       id: existing?.id || makeNoteId(),
       source,
@@ -109,67 +72,14 @@ export default function NoteEditor({
         autoFocus
       />
 
-      <div className="note-editor-tags">
-        {tags.map((tag) => (
-          <span className="note-tag-chip" key={tag}>
-            {tag}
-            <button type="button" onClick={() => removeTag(tag)} aria-label={`Remove tag ${tag}`}>
-              <X size={11} strokeWidth={2.5} />
-            </button>
-          </span>
-        ))}
-        <input
-          className="note-editor-tag-input"
-          placeholder={tags.length === 0 ? "Add tags…" : "Add another…"}
-          value={tagInput}
-          onChange={(e) => setTagInput(e.target.value)}
-          onKeyDown={handleTagKeyDown}
-          onBlur={commitTag}
-        />
-      </div>
+      <TagEditor tags={tags} onChange={setTags} />
 
-      <div className="note-editor-album-row">
-        {addingFolder ? (
-          <form className="note-editor-new-album" onSubmit={handleCreateFolder}>
-            <input
-              className="mykitab-new-album-input"
-              placeholder="Folder name"
-              value={newFolderName}
-              onChange={(e) => setNewFolderName(e.target.value)}
-              autoFocus
-            />
-            <button type="submit" className="btn btn-primary">
-              Add
-            </button>
-          </form>
-        ) : (
-          <>
-            <select
-              className="select-input note-editor-album-select"
-              value={folderId ?? ""}
-              onChange={(e) => setFolderId(e.target.value || null)}
-              aria-label="Folder"
-            >
-              <option value="">No folder</option>
-              {flatFolders.map(({ folder, depth }) => (
-                <option key={folder.id} value={folder.id}>
-                  {"— ".repeat(depth)}
-                  {folder.emoji} {folder.name}
-                </option>
-              ))}
-            </select>
-            <button
-              type="button"
-              className="note-editor-new-album-btn"
-              onClick={() => setAddingFolder(true)}
-              title="New folder"
-              aria-label="New folder"
-            >
-              <Plus size={14} strokeWidth={2.5} />
-            </button>
-          </>
-        )}
-      </div>
+      <FolderSelect
+        folders={folders}
+        folderId={folderId}
+        onChange={setFolderId}
+        onFolderCreated={(folder) => setFolders((prev) => [...prev, folder])}
+      />
 
       <div className="note-editor-actions">
         {existing ? (

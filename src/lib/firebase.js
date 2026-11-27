@@ -1,6 +1,7 @@
 import { initializeApp } from "firebase/app";
 import { getAuth, GoogleAuthProvider, setPersistence, browserLocalPersistence } from "firebase/auth";
 import { getFirestore } from "firebase/firestore";
+import { getStorage } from "firebase/storage";
 
 const firebaseConfig = {
   apiKey: import.meta.env.VITE_FIREBASE_API_KEY,
@@ -21,6 +22,7 @@ const firebaseConfig = {
 let auth = null;
 let googleProvider = null;
 let db = null;
+let storage = null;
 try {
   const app = initializeApp(firebaseConfig);
   auth = getAuth(app);
@@ -35,13 +37,17 @@ try {
     // current tab, it just won't survive a restart there.
   });
   // Firestore backs data that genuinely needs to follow the account across
-  // devices (currently just custom duas — see utils/customDuasDb.js).
-  // Everything else in the app (notes, uploaded PDFs) is deliberately
-  // per-browser IndexedDB instead, so this is the one place Firestore is
-  // actually needed.
+  // devices: custom duas (utils/customDuasDb.js), the Revision Hub's folder
+  // tree and items (utils/hubDb.js, utils/hubItemsDb.js). Uploaded PDFs stay
+  // per-browser IndexedDB (see utils/myKitabDb.js) since those files are
+  // too large to push across devices on mobile data.
   db = getFirestore(app);
+  // Storage holds the Revision Hub's photo note images (utils/hubStorage.js)
+  // — the one kind of user file that IS meant to follow the account across
+  // devices, unlike the much larger uploaded PDFs above.
+  storage = getStorage(app);
 } catch (err) {
   console.error("Firebase failed to initialize — check VITE_FIREBASE_* env vars.", err);
 }
 
-export { auth, googleProvider, db };
+export { auth, googleProvider, db, storage };

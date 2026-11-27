@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
-import { ChevronRight, FileText, Folder, LayoutGrid, List, Move, RotateCcw } from "lucide-react";
+import { Camera, ChevronRight, FileText, Folder, LayoutGrid, List, Move, RotateCcw } from "lucide-react";
 import {
   addPdf,
   deletePdf,
@@ -9,6 +9,7 @@ import {
   setPdfFolder,
 } from "../utils/myKitabDb.js";
 import { listNotes, saveNote } from "../utils/notesDb.js";
+import { listItems, updateItem } from "../utils/hubItemsDb.js";
 import {
   MAX_FOLDER_DEPTH,
   deleteFolderCascade,
@@ -29,6 +30,7 @@ import HubModal from "../components/hub/HubModal.jsx";
 import FolderForm from "../components/hub/FolderForm.jsx";
 import FolderCard from "../components/hub/FolderCard.jsx";
 import MoveToFolderSheet from "../components/hub/MoveToFolderSheet.jsx";
+import StorageImage from "../components/hub/StorageImage.jsx";
 import { useLongPress } from "../components/hub/useLongPress.js";
 
 const VIEW_STORAGE_KEY = "mykitab-hub-view";
@@ -187,6 +189,62 @@ function NoteListItem({ note, onRequestMove }) {
   );
 }
 
+// A photo note's card in the library list — first photo's thumb, title,
+// tags. The actual multi-image editing/viewing lives on its own page
+// (PhotoNoteEditor.jsx); this is just the entry point into it.
+function PhotoItemCard({ item, onRequestMove }) {
+  const longPress = useLongPress(() => onRequestMove(item.id, item.folderId));
+  const firstImage = item.images?.[0];
+
+  function handleDragStart(e) {
+    e.dataTransfer.setData("application/json", JSON.stringify({ type: "photo", id: item.id }));
+  }
+
+  return (
+    <div
+      className="mykitab-pdf-item"
+      draggable
+      onDragStart={handleDragStart}
+      onPointerDown={longPress.onPointerDown}
+      onPointerMove={longPress.onPointerMove}
+      onPointerUp={longPress.onPointerUp}
+      onPointerCancel={longPress.onPointerCancel}
+    >
+      <Link
+        to={`/my-kitab/photo/${item.id}`}
+        className="mykitab-pdf-info"
+        onClick={(e) => longPress.consumeIfLongPress(e)}
+      >
+        {firstImage ? (
+          <StorageImage path={firstImage.thumbPath || firstImage.storagePath} className="mykitab-pdf-thumb" alt="" />
+        ) : (
+          <div className="mykitab-pdf-thumb mykitab-pdf-thumb-placeholder" aria-hidden="true">
+            <Camera className="mykitab-pdf-thumb-icon" />
+          </div>
+        )}
+        <div className="mykitab-pdf-text">
+          <div className="mykitab-pdf-title">{item.title || "Untitled photo note"}</div>
+          <div className="mykitab-pdf-meta">
+            {item.images?.length || 0} photo{item.images?.length === 1 ? "" : "s"}
+            {item.tags?.length > 0 && <> · {item.tags.join(", ")}</>}
+          </div>
+        </div>
+      </Link>
+      <div className="mykitab-pdf-actions">
+        <button
+          type="button"
+          className="mykitab-move-btn"
+          onClick={() => onRequestMove(item.id, item.folderId)}
+          aria-label={`Move ${item.title || "photo note"}`}
+          title="Move to folder"
+        >
+          <Move size={14} strokeWidth={2} />
+        </button>
+      </div>
+    </div>
+  );
+}
+
 export default function MyKitab() {
   const { user } = useAuth();
 
@@ -214,7 +272,9 @@ export default function MyKitab() {
   const [showRecentlyDeleted, setShowRecentlyDeleted] = useState(false);
 
   const [deleteTarget, setDeleteTarget] = useState(null); // the pdf record pending confirmation
-  const [moveTarget, setMoveTarget] = useState(null); // { type: "pdf"|"note", id, currentFolderId } | null
+  const [moveTarget, setMoveTarget] = useState(null); // { type: "pdf"|"note"|"photo", id, currentFolderId } | null
+
+  const [items, setItems] = useState([]); // Revision Hub items — so far just type:"photo"
 
   const [query, setQuery] = useState("");
   const [results, setResults] = useState(null);
@@ -245,6 +305,10 @@ export default function MyKitab() {
     setNotes(await listNotes());
   }
 
+  async function refreshItems() {
+    setItems(await listItems(user.uid));
+  }
+
   useEffect(() => {
     migrateLegacyAlbumsToFolders(user.uid)
       .catch(() => {})
@@ -257,6 +321,7 @@ export default function MyKitab() {
       });
     refreshList();
     refreshNotes();
+    refreshItems().catch(() => {});
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -350,12 +415,15 @@ export default function MyKitab() {
     if (type === "pdf") {
       await setPdfFolder(id, folderId);
       await refreshList();
-    } else {
+    } else if (type === "note") {
       const note = notes.find((n) => n.id === id);
       if (note) {
         await saveNote({ ...note, folderId, updatedAt: Date.now() });
         await refreshNotes();
       }
+    } else if (type === "photo") {
+      await updateItem(user.uid, id, { folderId });
+      await refreshItems();
     }
   }
 
@@ -397,6 +465,7 @@ export default function MyKitab() {
     }
     await refreshList();
     await refreshNotes();
+    await refreshItems();
     await refreshRecentlyDeleted();
   }
 
@@ -405,6 +474,7 @@ export default function MyKitab() {
     await refreshFolders();
     await refreshList();
     await refreshNotes();
+    await refreshItems();
     await refreshRecentlyDeleted();
   }
 
@@ -420,9 +490,14 @@ export default function MyKitab() {
     if (!q) return true;
     return n.tags.some((t) => t.toLowerCase().includes(q));
   });
+  const visiblePhotoItems = items.filter((i) => i.folderId === activeFolderId);
 
   function folderItemCount(folder) {
-    return pdfs.filter((p) => p.folderId === folder.id).length + notes.filter((n) => n.folderId === folder.id).length;
+    return (
+      pdfs.filter((p) => p.folderId === folder.id).length +
+      notes.filter((n) => n.folderId === folder.id).length +
+      items.filter((i) => i.folderId === folder.id).length
+    );
   }
 
   // "Last revised" is approximated for now from the most recent
@@ -433,12 +508,14 @@ export default function MyKitab() {
     const times = [
       ...pdfs.filter((p) => p.folderId === folder.id).map((p) => p.addedAt),
       ...notes.filter((n) => n.folderId === folder.id).map((n) => n.updatedAt),
+      ...items.filter((i) => i.folderId === folder.id).map((i) => i.updatedAt),
     ];
     if (times.length === 0) return null;
     return formatDate(Math.max(...times));
   }
 
-  const folderSectionEmpty = childFolders.length === 0 && visiblePdfs.length === 0 && visibleNotesAll.length === 0;
+  const folderSectionEmpty =
+    childFolders.length === 0 && visiblePdfs.length === 0 && visibleNotesAll.length === 0 && visiblePhotoItems.length === 0;
 
   return (
     <div className="page-library">
@@ -623,6 +700,34 @@ export default function MyKitab() {
                 pdf={pdf}
                 onRequestDelete={requestDelete}
                 onRequestMove={(id, folderId) => requestMove("pdf", id, folderId)}
+              />
+            ))}
+          </ul>
+        )}
+      </div>
+
+      <div className="card mykitab-photos-card">
+        <div className="form-row-label">Photo notes{activeFolder ? ` — ${activeFolder.name}` : ""}</div>
+        <p style={{ color: "var(--text-muted)", marginBottom: 16 }}>
+          Snap a page, a whiteboard, or your own handwritten notes — add a title, annotate it, and its text
+          becomes searchable automatically.
+        </p>
+
+        <Link to={`/my-kitab/photo/new${activeFolderId ? `?folder=${activeFolderId}` : ""}`} className="btn btn-primary">
+          <Camera size={15} strokeWidth={2} /> Add photo note
+        </Link>
+
+        {visiblePhotoItems.length === 0 ? (
+          <div className="empty-state" style={{ marginTop: 16 }}>
+            {items.length === 0 ? "No photo notes yet." : "No photo notes in this folder yet."}
+          </div>
+        ) : (
+          <ul className="mykitab-pdf-list" style={{ marginTop: 16 }}>
+            {visiblePhotoItems.map((photoItem) => (
+              <PhotoItemCard
+                key={photoItem.id}
+                item={photoItem}
+                onRequestMove={(id, folderId) => requestMove("photo", id, folderId)}
               />
             ))}
           </ul>

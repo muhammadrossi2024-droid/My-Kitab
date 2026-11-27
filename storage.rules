@@ -1,0 +1,12 @@
+rules_version = '2';
+
+// Photo note images — users/{uid}/photos/**. Same per-user isolation as
+// firestore.rules. Paste this whole file into Firebase Console > Storage >
+// Rules, replacing whatever is there now.
+service firebase.storage {
+  match /b/{bucket}/o {
+    match /users/{uid}/{allPaths=**} {
+      allow read, write: if request.auth != null && request.auth.uid == uid;
+    }
+  }
+}

@@ -4682,3 +4682,509 @@ a {
     grid-template-columns: repeat(auto-fill, minmax(120px, 1fr));
   }
 }
+
+/* ==========================================================================
+   Revision Hub — Stage 2 (photo notes). Same .page-library purple scoping
+   as Stage 1's rules above.
+   ========================================================================== */
+
+.storage-image-placeholder {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--chip-bg);
+  color: var(--text-muted);
+}
+
+.storage-image-loading {
+  opacity: 0.6;
+}
+
+.photo-upload-zone {
+  margin-top: 16px;
+  padding: 20px 16px;
+  border: 1.5px dashed var(--border);
+  border-radius: 14px;
+  text-align: center;
+}
+
+.photo-upload-zone.drag-over {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.photo-upload-buttons {
+  display: flex;
+  justify-content: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.photo-upload-hint {
+  margin: 10px 0 0;
+  font-size: 0.78rem;
+  color: var(--text-muted);
+}
+
+.photo-note-image-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(110px, 1fr));
+  gap: 10px;
+  margin-top: 14px;
+}
+
+.photo-note-image-card {
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  overflow: hidden;
+  background: var(--bg);
+}
+
+.photo-note-image-thumb-btn {
+  display: block;
+  width: 100%;
+  aspect-ratio: 1;
+  border: none;
+  background: none;
+  padding: 0;
+  cursor: pointer;
+}
+
+.photo-note-image-thumb {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.photo-note-image-actions {
+  display: flex;
+  justify-content: space-around;
+  padding: 6px 4px;
+  border-top: 1px solid var(--border);
+}
+
+.photo-note-image-actions button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  border: none;
+  border-radius: 50%;
+  background: none;
+  color: var(--text-muted);
+  cursor: pointer;
+}
+
+.photo-note-image-actions button:hover {
+  background: var(--chip-bg);
+  color: var(--accent);
+}
+
+.photo-note-ocr-badge {
+  text-align: center;
+  font-size: 0.68rem;
+  color: var(--text-muted);
+  padding: 0 4px 6px;
+}
+
+.photo-note-ocr-badge.ocr-done {
+  color: var(--accent);
+}
+
+.photo-note-ayah-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 6px 6px 14px;
+  border-radius: 999px;
+  background: var(--chip-bg);
+  font-size: 0.86rem;
+  font-weight: 600;
+}
+
+.photo-note-ayah-chip button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  border: none;
+  border-radius: 50%;
+  background: none;
+  color: var(--text-muted);
+  cursor: pointer;
+}
+
+.surah-pick-list {
+  display: flex;
+  flex-direction: column;
+  max-height: 50vh;
+  overflow-y: auto;
+}
+
+.surah-pick-row {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  padding: 10px 6px;
+  border: none;
+  border-bottom: 1px solid var(--border);
+  background: none;
+  text-align: left;
+  cursor: pointer;
+  color: var(--text);
+}
+
+.surah-pick-row:hover {
+  background: var(--chip-bg);
+}
+
+.surah-pick-number {
+  color: var(--text-muted);
+  width: 26px;
+  flex-shrink: 0;
+  font-size: 0.82rem;
+}
+
+.surah-pick-name {
+  font-weight: 700;
+  flex-shrink: 0;
+}
+
+.surah-pick-meaning {
+  color: var(--text-muted);
+  font-size: 0.84rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Full-screen takeovers (ImageAdjustEditor, PhotoImageViewer, the
+   Annotate overlay) — dark stage so photo content reads clearly
+   regardless of the app's own light/dark theme. */
+.hub-fullscreen-editor {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: flex;
+  flex-direction: column;
+  background: #000;
+  color: #fff;
+}
+
+.hub-fullscreen-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: calc(12px + env(safe-area-inset-top)) 14px 12px;
+  flex-shrink: 0;
+}
+
+.hub-fullscreen-title {
+  font-weight: 600;
+  font-size: 0.92rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.image-adjust-stage {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  padding: 16px;
+  min-height: 0;
+}
+
+.image-adjust-wrapper {
+  position: relative;
+  width: min(100%, 520px);
+  overflow: hidden;
+  background: #111;
+  border-radius: 10px;
+}
+
+.image-adjust-img {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  display: block;
+}
+
+.image-adjust-img-static {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  display: block;
+}
+
+.image-crop-box {
+  position: absolute;
+  inset: 0;
+  touch-action: none;
+}
+
+.image-crop-rect {
+  position: absolute;
+  border: 2px solid #fff;
+  box-shadow: 0 0 0 9999px rgba(0, 0, 0, 0.55);
+  cursor: move;
+}
+
+.image-crop-handle {
+  position: absolute;
+  width: 20px;
+  height: 20px;
+  background: #fff;
+  border-radius: 50%;
+  border: 2px solid #111;
+}
+
+.image-crop-handle-nw {
+  top: -10px;
+  left: -10px;
+  cursor: nwse-resize;
+}
+
+.image-crop-handle-ne {
+  top: -10px;
+  right: -10px;
+  cursor: nesw-resize;
+}
+
+.image-crop-handle-sw {
+  bottom: -10px;
+  left: -10px;
+  cursor: nesw-resize;
+}
+
+.image-crop-handle-se {
+  bottom: -10px;
+  right: -10px;
+  cursor: nwse-resize;
+}
+
+.image-adjust-controls {
+  flex-shrink: 0;
+  padding: 14px 16px calc(14px + env(safe-area-inset-bottom));
+  background: #111;
+}
+
+.image-adjust-row {
+  display: flex;
+  gap: 10px;
+  margin-bottom: 12px;
+}
+
+.image-adjust-row .btn {
+  background: #222;
+  border-color: #333;
+  color: #fff;
+}
+
+.image-adjust-label {
+  display: block;
+  font-size: 0.78rem;
+  color: #aaa;
+  margin-bottom: 6px;
+}
+
+.image-adjust-slider {
+  width: 100%;
+}
+
+/* Annotation layer — shared by the Annotate editor and the read-only
+   viewer composite. Normalized-coordinate SVG strokes + plain positioned
+   text boxes on top of whichever image it's layered over. */
+.annotation-layer {
+  position: absolute;
+  inset: 0;
+  touch-action: none;
+}
+
+.annotation-layer-readonly {
+  pointer-events: none;
+}
+
+.annotation-svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.annotation-text-box {
+  position: absolute;
+  font-size: 15px;
+  font-weight: 700;
+  padding: 1px 5px;
+  background: rgba(255, 255, 255, 0.82);
+  border-radius: 4px;
+  pointer-events: none;
+  white-space: nowrap;
+  transform: translateY(-2px);
+}
+
+.annotation-text-input {
+  position: absolute;
+  font-size: 15px;
+  font-weight: 700;
+  padding: 1px 5px;
+  border-radius: 4px;
+  border: 1px solid #fff;
+  background: rgba(255, 255, 255, 0.95);
+  min-width: 80px;
+}
+
+.annotation-toolbar {
+  position: absolute;
+  left: 50%;
+  bottom: calc(16px + env(safe-area-inset-bottom));
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 12px;
+  border-radius: 999px;
+  background: rgba(30, 30, 30, 0.92);
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.4);
+  flex-wrap: wrap;
+  justify-content: center;
+  max-width: calc(100% - 24px);
+}
+
+.annotation-tool-group {
+  display: flex;
+  gap: 4px;
+}
+
+.annotation-tool-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  border: none;
+  border-radius: 50%;
+  background: none;
+  color: #ddd;
+  cursor: pointer;
+}
+
+.annotation-tool-btn:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
+.annotation-tool-btn.active {
+  background: #fff;
+  color: #111;
+}
+
+.annotation-color-row {
+  display: flex;
+  gap: 6px;
+}
+
+.annotation-color-swatch {
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  border: 2px solid transparent;
+  padding: 0;
+  cursor: pointer;
+}
+
+.annotation-color-swatch.active {
+  border-color: #fff;
+}
+
+/* Full-screen photo viewer */
+.photo-viewer-stage {
+  flex: 1;
+  position: relative;
+  overflow: hidden;
+  touch-action: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.photo-viewer-zoom {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: transform 0.1s ease-out;
+}
+
+.photo-viewer-frame {
+  position: relative;
+  max-width: 100%;
+  max-height: 100%;
+  width: min(100%, 700px);
+}
+
+.photo-viewer-img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  display: block;
+}
+
+.photo-viewer-nav {
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+  z-index: 5;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  border: none;
+  background: rgba(30, 30, 30, 0.6);
+  color: #fff;
+  cursor: pointer;
+}
+
+.photo-viewer-nav:disabled {
+  opacity: 0.25;
+  cursor: default;
+}
+
+.photo-viewer-nav-prev {
+  left: 10px;
+}
+
+.photo-viewer-nav-next {
+  right: 10px;
+}
+
+.photo-viewer-close {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  border: none;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.12);
+  color: #fff;
+  cursor: pointer;
+}
+
+@media (max-width: 480px) {
+  .photo-note-image-grid {
+    grid-template-columns: repeat(auto-fill, minmax(90px, 1fr));
+  }
+}

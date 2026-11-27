@@ -27,6 +27,7 @@ import AthkarList from "./pages/AthkarList.jsx";
 import MyDuas from "./pages/MyDuas.jsx";
 import MyKitab from "./pages/MyKitab.jsx";
 import MyKitabViewer from "./pages/MyKitabViewer.jsx";
+import PhotoNoteEditor from "./pages/PhotoNoteEditor.jsx";
 import Settings from "./pages/Settings.jsx";
 import PremiumGate from "./components/PremiumGate.jsx";
 import PremiumOfferScreen from "./components/PremiumOfferScreen.jsx";
@@ -124,6 +125,14 @@ export default function App() {
                 element={
                   <PremiumGate>
                     <MyKitab />
+                  </PremiumGate>
+                }
+              />
+              <Route
+                path="/my-kitab/photo/:id"
+                element={
+                  <PremiumGate>
+                    <PhotoNoteEditor />
                   </PremiumGate>
                 }
               />
