@@ -62,20 +62,30 @@ function chunk(arr, size) {
 //          height, rotation: 0|90|180|270, crop: {x,y,width,height}|null,
 //          brightness: number, annotations: [...], ocrText, ocrStatus:
 //          "pending"|"done"|"failed"|"skipped" }
-// item: { id, type: "photo", folderId, title, tags, text, ayahRef,
-//         images: [...], createdAt, updatedAt, deletedAt, deletionBatchId,
-//         deletionRoot }
-export async function createItem(uid, { type, folderId = null, title = "", tags = [], text = "", ayahRef = null }) {
+// item: { id, type, folderId, title, tags, text, createdAt, updatedAt,
+//         deletedAt, deletionBatchId, deletionRoot, ...type-specific }
+//   type "photo": images: [...] (see above)
+//   type "ayah" (Saved Ayahs, Stage 3): ayahRef: {surah, ayah}, arabic,
+//     translation, reference — the ayah's own text is cached onto the
+//     item at save time so a saved-ayah card never has to re-fetch the
+//     whole surah just to render itself; only playing its recitation
+//     does (via utils/offline.js's fetchSurahJson, same as every other
+//     audio playback in the app).
+// `data` carries `type` plus whatever fields that type actually uses (a
+// photo note's `images`, a saved ayah's `ayahRef`/`arabic`/`translation`/
+// `reference`, …) — kept as a generic merge rather than a fixed per-type
+// parameter list, since every new item type (Stage 4's flashcards next)
+// otherwise means widening this function's signature again.
+export async function createItem(uid, data) {
   requireDb();
   const item = {
-    id: makeItemId(),
-    type,
-    folderId,
-    title,
-    tags,
-    text,
-    ayahRef,
+    folderId: null,
+    title: "",
+    tags: [],
+    text: "",
     images: [],
+    ...data,
+    id: makeItemId(),
     createdAt: Date.now(),
     updatedAt: Date.now(),
     deletedAt: null,
