@@ -14,6 +14,9 @@ import { supportsWordTiming, getReciter } from "../data/reciters.js";
 import ReciterSelect from "../components/ReciterSelect.jsx";
 import { downloadSurah, fetchSurahJson, hasCacheSupport, isSurahDownloaded, removeSurahDownload } from "../utils/offline.js";
 import { pageForAyah } from "../utils/mushaf.js";
+import { useAuth } from "../context/AuthContext.jsx";
+import { listItems } from "../utils/hubItemsDb.js";
+import SaveAyahButton from "../components/hub/SaveAyahButton.jsx";
 
 export default function SurahReader() {
   const { number } = useParams();
@@ -23,9 +26,11 @@ export default function SurahReader() {
   const { markRead, isRead, isListened, getSurahProgress } = useProgress();
   const audioPlayer = useAudioPlayer();
   const { isPremiumUser, openPremiumOffer } = usePremium();
+  const { user } = useAuth();
   const [surah, setSurah] = useState(null);
   const [error, setError] = useState(null);
   const [notesByRef, setNotesByRef] = useState(new Map());
+  const [savedByRef, setSavedByRef] = useState(new Map()); // "surah:ayah" -> saved-ayah item id
   const [downloaded, setDownloaded] = useState(false);
   const [redirectingToPage, setRedirectingToPage] = useState(
     settings.quranViewMode === "page" && isPremiumUser
@@ -67,7 +72,19 @@ export default function SurahReader() {
     // keeps going, same as the persistent mini-player everywhere else.
     fetchSurahJson(surahNumber).then(setSurah).catch((err) => setError(err.message));
     listNotesBySourceKey("quran", surahNumber).then(setNotesByRef);
-  }, [surahNumber]);
+    setSavedByRef(new Map());
+    listItems(user.uid)
+      .then((items) => {
+        const map = new Map();
+        for (const item of items) {
+          if (item.type === "ayah" && item.ayahRef?.surah === surahNumber) {
+            map.set(`${item.ayahRef.surah}:${item.ayahRef.ayah}`, item.id);
+          }
+        }
+        setSavedByRef(map);
+      })
+      .catch(() => {});
+  }, [surahNumber, user.uid]);
 
   // If Page View is the user's current reading mode, this route redirects
   // straight there instead of ever rendering Scroll View — every entry
@@ -139,6 +156,18 @@ export default function SurahReader() {
       const next = new Map(prev);
       if (deletedId) next.delete(refKey);
       else next.set(refKey, note);
+      return next;
+    });
+  }
+
+  function handleAyahSaved(refKey, itemId) {
+    setSavedByRef((prev) => new Map(prev).set(refKey, itemId));
+  }
+
+  function handleAyahUnsaved(refKey) {
+    setSavedByRef((prev) => {
+      const next = new Map(prev);
+      next.delete(refKey);
       return next;
     });
   }
@@ -506,6 +535,18 @@ export default function SurahReader() {
                           {isThisVersePlaying ? "⏸" : "▶"}
                         </button>
                       )}
+                      <SaveAyahButton
+                        surah={surah.number}
+                        ayah={verse.number}
+                        arabic={verse.arabic}
+                        translation={verse.translation}
+                        reference={`${surah.name.transliteration} ${surah.number}:${verse.number}`}
+                        savedItemId={savedByRef.get(refKey) || null}
+                        onSaved={(itemId) => handleAyahSaved(refKey, itemId)}
+                        onUnsaved={() => handleAyahUnsaved(refKey)}
+                        locked={!isPremiumUser}
+                        onLockedTap={() => openPremiumOffer()}
+                      />
                     </div>
 
                     <div className={settings.displayMode === "both" ? "ayah-side-by-side" : undefined}>

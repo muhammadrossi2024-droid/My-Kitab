@@ -867,6 +867,31 @@ a {
   border-color: var(--accent);
 }
 
+.save-ayah-btn {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  border: 1px solid var(--border);
+  background: var(--bg-elevated);
+  color: var(--text-muted);
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+}
+
+.save-ayah-btn:hover {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.save-ayah-btn.saved {
+  background: var(--accent-soft);
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
 .ayah-side-by-side {
   display: flex;
   gap: 24px;
@@ -1897,6 +1922,27 @@ a {
   display: flex;
   flex-wrap: wrap;
   gap: 6px;
+}
+
+.saved-ayah-card .ayah-arabic {
+  margin-top: 4px;
+}
+
+.saved-ayah-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.saved-ayah-actions .btn {
+  padding: 6px 12px;
+  font-size: 0.82rem;
+}
+
+.saved-ayah-note-has {
+  border-color: var(--accent);
+  color: var(--accent);
 }
 
 .mykitab-album-chip-new {

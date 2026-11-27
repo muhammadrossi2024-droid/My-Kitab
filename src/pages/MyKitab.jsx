@@ -9,7 +9,7 @@ import {
   setPdfFolder,
 } from "../utils/myKitabDb.js";
 import { listNotes, saveNote } from "../utils/notesDb.js";
-import { listItems, updateItem } from "../utils/hubItemsDb.js";
+import { listItems, updateItem, deleteItemPermanently } from "../utils/hubItemsDb.js";
 import {
   MAX_FOLDER_DEPTH,
   deleteFolderCascade,
@@ -23,7 +23,9 @@ import {
 import { migrateLegacyAlbumsToFolders } from "../utils/hubMigrate.js";
 import { extractPdfPages } from "../utils/pdfExtract.js";
 import { searchMyKitab } from "../utils/myKitabSearch.js";
+import { fetchSurahJson } from "../utils/offline.js";
 import { useAuth } from "../context/AuthContext.jsx";
+import { useAudioPlayer } from "../context/AudioPlayerContext.jsx";
 import SectionHero from "../components/SectionHero.jsx";
 import ConfirmDialog from "../components/ConfirmDialog.jsx";
 import HubModal from "../components/hub/HubModal.jsx";
@@ -31,6 +33,8 @@ import FolderForm from "../components/hub/FolderForm.jsx";
 import FolderCard from "../components/hub/FolderCard.jsx";
 import MoveToFolderSheet from "../components/hub/MoveToFolderSheet.jsx";
 import StorageImage from "../components/hub/StorageImage.jsx";
+import SavedAyahCard from "../components/hub/SavedAyahCard.jsx";
+import NoteEditor from "../components/NoteEditor.jsx";
 import { useLongPress } from "../components/hub/useLongPress.js";
 
 const VIEW_STORAGE_KEY = "mykitab-hub-view";
@@ -247,6 +251,7 @@ function PhotoItemCard({ item, onRequestMove }) {
 
 export default function MyKitab() {
   const { user } = useAuth();
+  const audioPlayer = useAudioPlayer();
 
   const [pdfs, setPdfs] = useState([]);
   const [loadingList, setLoadingList] = useState(true);
@@ -274,7 +279,9 @@ export default function MyKitab() {
   const [deleteTarget, setDeleteTarget] = useState(null); // the pdf record pending confirmation
   const [moveTarget, setMoveTarget] = useState(null); // { type: "pdf"|"note"|"photo", id, currentFolderId } | null
 
-  const [items, setItems] = useState([]); // Revision Hub items — so far just type:"photo"
+  const [items, setItems] = useState([]); // Revision Hub items — "photo" and "ayah" so far
+  const [noteModalTarget, setNoteModalTarget] = useState(null); // a saved-ayah item, while its note editor is open
+  const [deleteAyahTarget, setDeleteAyahTarget] = useState(null);
 
   const [query, setQuery] = useState("");
   const [results, setResults] = useState(null);
@@ -421,7 +428,9 @@ export default function MyKitab() {
         await saveNote({ ...note, folderId, updatedAt: Date.now() });
         await refreshNotes();
       }
-    } else if (type === "photo") {
+    } else {
+      // Every other Hub item type ("photo", "ayah", and whatever Stage 4
+      // adds) just points at a folder by id — no type-specific move logic.
       await updateItem(user.uid, id, { folderId });
       await refreshItems();
     }
@@ -448,6 +457,30 @@ export default function MyKitab() {
   async function handlePinToggle(folder) {
     await setFolderPinned(user.uid, folder.id, !folder.pinned);
     await refreshFolders();
+  }
+
+  // Reuses the app's one audio engine exactly as SurahReader does — a
+  // saved ayah's card doesn't have its own playback path, it just hands
+  // the full surah (fetched/cached the same way as everywhere else) to
+  // the same context so the mini-player, offline cache, etc. all keep
+  // working from here too.
+  async function handleToggleAyahAudio(item) {
+    if (audioPlayer.fullSurahMode) return;
+    const isThisPlaying =
+      audioPlayer.surahNumber === item.ayahRef.surah && audioPlayer.playingVerse === item.ayahRef.ayah;
+    if (isThisPlaying) {
+      audioPlayer.stopPlayback();
+      return;
+    }
+    const surahJson = await fetchSurahJson(item.ayahRef.surah);
+    audioPlayer.toggleVerse(surahJson, item.ayahRef.ayah);
+  }
+
+  async function confirmDeleteAyah() {
+    if (!deleteAyahTarget) return;
+    await deleteItemPermanently(user.uid, deleteAyahTarget.id);
+    setDeleteAyahTarget(null);
+    await refreshItems();
   }
 
   async function confirmDeleteFolder() {
@@ -490,7 +523,8 @@ export default function MyKitab() {
     if (!q) return true;
     return n.tags.some((t) => t.toLowerCase().includes(q));
   });
-  const visiblePhotoItems = items.filter((i) => i.folderId === activeFolderId);
+  const visiblePhotoItems = items.filter((i) => i.type === "photo" && i.folderId === activeFolderId);
+  const visibleSavedAyahs = items.filter((i) => i.type === "ayah" && i.folderId === activeFolderId);
 
   function folderItemCount(folder) {
     return (
@@ -515,7 +549,11 @@ export default function MyKitab() {
   }
 
   const folderSectionEmpty =
-    childFolders.length === 0 && visiblePdfs.length === 0 && visibleNotesAll.length === 0 && visiblePhotoItems.length === 0;
+    childFolders.length === 0 &&
+    visiblePdfs.length === 0 &&
+    visibleNotesAll.length === 0 &&
+    visiblePhotoItems.length === 0 &&
+    visibleSavedAyahs.length === 0;
 
   return (
     <div className="page-library">
@@ -734,6 +772,35 @@ export default function MyKitab() {
         )}
       </div>
 
+      <div className="card mykitab-ayahs-card">
+        <div className="form-row-label">Saved ayahs{activeFolder ? ` — ${activeFolder.name}` : ""}</div>
+        <p style={{ color: "var(--text-muted)", marginBottom: 16 }}>
+          Tap the bookmark on any ayah in the Quran reader to save it here.
+        </p>
+
+        {visibleSavedAyahs.length === 0 ? (
+          <div className="empty-state">
+            {items.filter((i) => i.type === "ayah").length === 0 ? "No saved ayahs yet." : "No saved ayahs in this folder yet."}
+          </div>
+        ) : (
+          <div className="mykitab-note-list">
+            {visibleSavedAyahs.map((item) => (
+              <SavedAyahCard
+                key={item.id}
+                item={item}
+                canPlay={!audioPlayer.fullSurahMode}
+                isPlaying={audioPlayer.surahNumber === item.ayahRef.surah && audioPlayer.playingVerse === item.ayahRef.ayah}
+                hasNote={notes.some((n) => n.source === "quran" && n.refKey === `${item.ayahRef.surah}:${item.ayahRef.ayah}`)}
+                onTogglePlay={handleToggleAyahAudio}
+                onRequestMove={(id, folderId) => requestMove("ayah", id, folderId)}
+                onRequestNote={(target) => setNoteModalTarget(target)}
+                onRequestDelete={setDeleteAyahTarget}
+              />
+            ))}
+          </div>
+        )}
+      </div>
+
       <div className="card mykitab-notes-card">
         <div className="form-row-label">Your notes{activeFolder ? ` — ${activeFolder.name}` : ""}</div>
         <p style={{ color: "var(--text-muted)", marginBottom: 16 }}>
@@ -864,6 +931,40 @@ export default function MyKitab() {
           onCancel={() => setDeleteFolderTarget(null)}
           onConfirm={confirmDeleteFolder}
         />
+      )}
+
+      {deleteAyahTarget && (
+        <ConfirmDialog
+          title="Remove this saved ayah?"
+          message={`"${deleteAyahTarget.reference}" will be removed from your Library. Any note attached to it is kept — it's still reachable from the ayah itself in the Quran reader.`}
+          confirmLabel="Remove"
+          onCancel={() => setDeleteAyahTarget(null)}
+          onConfirm={confirmDeleteAyah}
+        />
+      )}
+
+      {noteModalTarget && (
+        <HubModal title={noteModalTarget.reference} onClose={() => setNoteModalTarget(null)}>
+          <NoteEditor
+            source="quran"
+            sourceKey={noteModalTarget.ayahRef.surah}
+            refKey={`${noteModalTarget.ayahRef.surah}:${noteModalTarget.ayahRef.ayah}`}
+            sourceLabel={noteModalTarget.reference}
+            excerpt={noteModalTarget.translation}
+            existing={notes.find(
+              (n) => n.source === "quran" && n.refKey === `${noteModalTarget.ayahRef.surah}:${noteModalTarget.ayahRef.ayah}`
+            )}
+            onSaved={async () => {
+              setNoteModalTarget(null);
+              await refreshNotes();
+            }}
+            onDeleted={async () => {
+              setNoteModalTarget(null);
+              await refreshNotes();
+            }}
+            onCancel={() => setNoteModalTarget(null)}
+          />
+        </HubModal>
       )}
     </div>
   );
