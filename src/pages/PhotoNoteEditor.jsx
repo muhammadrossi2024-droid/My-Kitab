@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
-import { Highlighter, SlidersHorizontal, Trash2, X } from "lucide-react";
+import { Grid2x2, Highlighter, Layers, SlidersHorizontal, Trash2, X } from "lucide-react";
 import { useAuth } from "../context/AuthContext.jsx";
 import { listFolders } from "../utils/hubDb.js";
 import {
@@ -25,6 +25,9 @@ import ImageAdjustEditor from "../components/hub/ImageAdjustEditor.jsx";
 import AnnotationLayer from "../components/hub/AnnotationLayer.jsx";
 import PhotoImageViewer from "../components/hub/PhotoImageViewer.jsx";
 import AyahRefPicker from "../components/hub/AyahRefPicker.jsx";
+import OcclusionEditor from "../components/hub/OcclusionEditor.jsx";
+import MakeFlashcardModal from "../components/hub/MakeFlashcardModal.jsx";
+import { createCard } from "../utils/cardsDb.js";
 
 function makeImageId() {
   if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") return crypto.randomUUID();
@@ -63,6 +66,9 @@ export default function PhotoNoteEditor() {
   const [viewerIndex, setViewerIndex] = useState(null);
   const [adjustImage, setAdjustImage] = useState(null);
   const [annotateImage, setAnnotateImage] = useState(null);
+  const [occlusionImage, setOcclusionImage] = useState(null);
+  const [occlusionMessage, setOcclusionMessage] = useState(null);
+  const [showMakeCardModal, setShowMakeCardModal] = useState(false);
   const [deleteImageTarget, setDeleteImageTarget] = useState(null);
   const [deleteNoteConfirm, setDeleteNoteConfirm] = useState(false);
 
@@ -237,6 +243,32 @@ export default function PhotoNoteEditor() {
     }
   }
 
+  // One occlusion flashcard per box drawn, all pointing at the same
+  // image/box list but each hiding just its own `hiddenIndex` — see
+  // Flashcard.jsx's OcclusionFace for how that's rendered during review.
+  async function handleCreateOcclusionCards(boxes) {
+    const image = occlusionImage;
+    for (let i = 0; i < boxes.length; i++) {
+      await createCard(user.uid, {
+        itemId: item.id,
+        folderId,
+        kind: "occlusion",
+        front: title || "Image occlusion",
+        occlusion: {
+          imageId: image.id,
+          storagePath: image.displayPath || image.storagePath,
+          boxes,
+          hiddenIndex: i,
+          width: image.width,
+          height: image.height,
+        },
+      });
+    }
+    setOcclusionImage(null);
+    setOcclusionMessage(`${boxes.length} flashcard${boxes.length === 1 ? "" : "s"} created.`);
+    setTimeout(() => setOcclusionMessage(null), 4000);
+  }
+
   if (loading) {
     return (
       <div className="page-library">
@@ -338,6 +370,9 @@ export default function PhotoNoteEditor() {
                   <button type="button" onClick={() => setAnnotateImage(img)} title="Annotate" aria-label="Annotate photo">
                     <Highlighter size={14} strokeWidth={2} />
                   </button>
+                  <button type="button" onClick={() => setOcclusionImage(img)} title="Image occlusion" aria-label="Create occlusion flashcards">
+                    <Grid2x2 size={14} strokeWidth={2} />
+                  </button>
                   <button type="button" onClick={() => setDeleteImageTarget(img)} title="Delete" aria-label="Delete photo">
                     <Trash2 size={14} strokeWidth={2} />
                   </button>
@@ -356,7 +391,21 @@ export default function PhotoNoteEditor() {
             Adding photo {uploadProgress.current}/{uploadProgress.total}…
           </div>
         )}
+        {occlusionMessage && <p className="folder-form-error" style={{ color: "var(--accent)" }}>{occlusionMessage}</p>}
       </div>
+
+      {item && (
+        <div className="card">
+          <div className="form-row-label">Flashcards</div>
+          <p style={{ color: "var(--text-muted)", marginBottom: 14 }}>
+            Make a plain front/back flashcard from this note's title and text, or tap the grid icon on a photo above for
+            image occlusion.
+          </p>
+          <button type="button" className="btn" onClick={() => setShowMakeCardModal(true)}>
+            <Layers size={14} strokeWidth={2} /> Make flashcard from this note
+          </button>
+        </div>
+      )}
 
       <div className="note-editor-actions">
         {item ? (
@@ -414,6 +463,21 @@ export default function PhotoNoteEditor() {
             </div>
           </div>
         </div>
+      )}
+
+      {occlusionImage && (
+        <OcclusionEditor image={occlusionImage} onCreateCards={handleCreateOcclusionCards} onCancel={() => setOcclusionImage(null)} />
+      )}
+
+      {showMakeCardModal && (
+        <MakeFlashcardModal
+          itemId={item?.id}
+          folderId={folderId}
+          defaultFront={title}
+          defaultBack={text}
+          onCreated={() => setShowMakeCardModal(false)}
+          onClose={() => setShowMakeCardModal(false)}
+        />
       )}
 
       {deleteImageTarget && (

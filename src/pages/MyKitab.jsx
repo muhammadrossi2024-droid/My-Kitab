@@ -1,6 +1,18 @@
 import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
-import { Camera, ChevronRight, FileText, Folder, LayoutGrid, List, Move, RotateCcw } from "lucide-react";
+import {
+  Camera,
+  CalendarCheck,
+  ChevronRight,
+  FileText,
+  Folder,
+  HelpCircle,
+  LayoutGrid,
+  Layers,
+  List,
+  Move,
+  RotateCcw,
+} from "lucide-react";
 import {
   addPdf,
   deletePdf,
@@ -24,6 +36,8 @@ import { migrateLegacyAlbumsToFolders } from "../utils/hubMigrate.js";
 import { extractPdfPages } from "../utils/pdfExtract.js";
 import { searchMyKitab } from "../utils/myKitabSearch.js";
 import { fetchSurahJson } from "../utils/offline.js";
+import { listCards } from "../utils/cardsDb.js";
+import { isDue } from "../utils/sm2.js";
 import { useAuth } from "../context/AuthContext.jsx";
 import { useAudioPlayer } from "../context/AudioPlayerContext.jsx";
 import SectionHero from "../components/SectionHero.jsx";
@@ -34,6 +48,7 @@ import FolderCard from "../components/hub/FolderCard.jsx";
 import MoveToFolderSheet from "../components/hub/MoveToFolderSheet.jsx";
 import StorageImage from "../components/hub/StorageImage.jsx";
 import SavedAyahCard from "../components/hub/SavedAyahCard.jsx";
+import MakeFlashcardModal from "../components/hub/MakeFlashcardModal.jsx";
 import NoteEditor from "../components/NoteEditor.jsx";
 import { useLongPress } from "../components/hub/useLongPress.js";
 
@@ -149,7 +164,7 @@ function PdfListItem({ pdf, onRequestDelete, onRequestMove }) {
   );
 }
 
-function NoteListItem({ note, onRequestMove }) {
+function NoteListItem({ note, onRequestMove, onRequestMakeCard }) {
   const longPress = useLongPress(() => onRequestMove(note.id, note.folderId));
 
   function handleDragStart(e) {
@@ -168,15 +183,26 @@ function NoteListItem({ note, onRequestMove }) {
     >
       <div className="mykitab-note-card-top">
         <div className="mykitab-note-card-source">{note.sourceLabel}</div>
-        <button
-          type="button"
-          className="mykitab-move-btn"
-          onClick={() => onRequestMove(note.id, note.folderId)}
-          aria-label="Move note"
-          title="Move to folder"
-        >
-          <Move size={14} strokeWidth={2} />
-        </button>
+        <div style={{ display: "flex", gap: 4 }}>
+          <button
+            type="button"
+            className="mykitab-move-btn"
+            onClick={() => onRequestMakeCard(note)}
+            aria-label="Make flashcard from this note"
+            title="Make flashcard"
+          >
+            <Layers size={14} strokeWidth={2} />
+          </button>
+          <button
+            type="button"
+            className="mykitab-move-btn"
+            onClick={() => onRequestMove(note.id, note.folderId)}
+            aria-label="Move note"
+            title="Move to folder"
+          >
+            <Move size={14} strokeWidth={2} />
+          </button>
+        </div>
       </div>
       {note.excerpt && <p className="mykitab-note-card-excerpt">"{note.excerpt}"</p>}
       <p className="mykitab-note-card-text">{note.text}</p>
@@ -281,6 +307,8 @@ export default function MyKitab() {
 
   const [items, setItems] = useState([]); // Revision Hub items — "photo" and "ayah" so far
   const [noteModalTarget, setNoteModalTarget] = useState(null); // a saved-ayah item, while its note editor is open
+  const [makeCardTarget, setMakeCardTarget] = useState(null); // a note, while MakeFlashcardModal is open for it
+  const [dueCount, setDueCount] = useState(0);
   const [deleteAyahTarget, setDeleteAyahTarget] = useState(null);
 
   const [query, setQuery] = useState("");
@@ -316,6 +344,11 @@ export default function MyKitab() {
     setItems(await listItems(user.uid));
   }
 
+  async function refreshDueCount() {
+    const cards = await listCards(user.uid);
+    setDueCount(cards.filter((c) => isDue(c)).length);
+  }
+
   useEffect(() => {
     migrateLegacyAlbumsToFolders(user.uid)
       .catch(() => {})
@@ -329,6 +362,7 @@ export default function MyKitab() {
     refreshList();
     refreshNotes();
     refreshItems().catch(() => {});
+    refreshDueCount().catch(() => {});
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -563,6 +597,20 @@ export default function MyKitab() {
         description="Your personal collection of Islamic knowledge — upload PDFs and keep them organized and searchable."
       />
 
+      <div className="card revision-entry-card">
+        <div className="revision-entry-row">
+          <Link to="/my-kitab/revision" className="btn btn-primary revision-entry-btn">
+            <CalendarCheck size={16} strokeWidth={2} />
+            Today's Revision
+            {dueCount > 0 && <span className="revision-due-badge">{dueCount}</span>}
+          </Link>
+          <Link to="/my-kitab/quiz" className="btn revision-entry-btn">
+            <HelpCircle size={16} strokeWidth={2} />
+            Quick Quiz
+          </Link>
+        </div>
+      </div>
+
       <div className="card mykitab-folders-card">
         <div className="hub-folders-header">
           <div className="form-row-label" style={{ marginBottom: 0 }}>
@@ -795,6 +843,9 @@ export default function MyKitab() {
                 onRequestMove={(id, folderId) => requestMove("ayah", id, folderId)}
                 onRequestNote={(target) => setNoteModalTarget(target)}
                 onRequestDelete={setDeleteAyahTarget}
+                onHifzChange={(itemId, nextHifz) =>
+                  setItems((prev) => prev.map((i) => (i.id === itemId ? { ...i, hifz: nextHifz } : i)))
+                }
               />
             ))}
           </div>
@@ -838,6 +889,7 @@ export default function MyKitab() {
                 key={note.id}
                 note={note}
                 onRequestMove={(id, folderId) => requestMove("note", id, folderId)}
+                onRequestMakeCard={setMakeCardTarget}
               />
             ))}
           </div>
@@ -965,6 +1017,20 @@ export default function MyKitab() {
             onCancel={() => setNoteModalTarget(null)}
           />
         </HubModal>
+      )}
+
+      {makeCardTarget && (
+        <MakeFlashcardModal
+          itemId={null}
+          folderId={makeCardTarget.folderId}
+          defaultFront={makeCardTarget.sourceLabel}
+          defaultBack={makeCardTarget.text}
+          onCreated={async () => {
+            setMakeCardTarget(null);
+            await refreshDueCount();
+          }}
+          onClose={() => setMakeCardTarget(null)}
+        />
       )}
     </div>
   );

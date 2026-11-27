@@ -5234,3 +5234,257 @@ a {
     grid-template-columns: repeat(auto-fill, minmax(90px, 1fr));
   }
 }
+
+/* ==========================================================================
+   Revision Hub — Stage 4 (the Revision Engine: flashcards, SM-2, Hifz,
+   quizzes). Same .page-library purple scoping as earlier stages.
+   ========================================================================== */
+
+.revision-entry-card {
+  padding: 16px;
+}
+
+.revision-entry-row {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.revision-entry-btn {
+  flex: 1;
+  justify-content: center;
+  min-width: 140px;
+  position: relative;
+}
+
+.revision-due-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: var(--accent-contrast);
+  color: var(--accent);
+  font-size: 0.72rem;
+  font-weight: 700;
+}
+
+.revision-progress {
+  text-align: center;
+  color: var(--text-muted);
+  font-size: 0.82rem;
+  font-weight: 600;
+  margin-bottom: 14px;
+}
+
+.flashcard-wrap {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 16px;
+}
+
+.flashcard {
+  width: 100%;
+  min-height: 160px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  padding: 24px 18px;
+  border: 1.5px solid var(--card-library);
+  border-radius: 16px;
+  background: var(--bg);
+  cursor: pointer;
+}
+
+.flashcard-image {
+  padding: 0;
+  overflow: hidden;
+  cursor: default;
+}
+
+.flashcard-prompt {
+  font-weight: 700;
+  font-size: 1.1rem;
+}
+
+.flashcard-text {
+  font-size: 1.05rem;
+  line-height: 1.6;
+  white-space: pre-wrap;
+}
+
+.flashcard-arabic {
+  font-family: "Scheherazade New", "Traditional Arabic", "Amiri", serif;
+  font-size: 1.8rem;
+  direction: rtl;
+  line-height: 1.9;
+  margin-bottom: 8px;
+}
+
+.flashcard-translation {
+  color: var(--text-muted);
+  font-size: 0.95rem;
+  line-height: 1.5;
+}
+
+.flashcard-flip-btn {
+  width: 100%;
+  max-width: 280px;
+  justify-content: center;
+}
+
+.flashcard-rate-row {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 8px;
+  width: 100%;
+}
+
+.flashcard-rate-btn {
+  padding: 10px 6px;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  background: var(--bg-elevated);
+  color: var(--text);
+  font-size: 0.86rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.flashcard-rate-again {
+  border-color: #c0392b;
+  color: #c0392b;
+}
+
+.flashcard-rate-hard {
+  border-color: #a8710a;
+  color: #a8710a;
+}
+
+.flashcard-rate-good {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.flashcard-rate-easy {
+  border-color: #2f6a4f;
+  color: #2f6a4f;
+}
+
+.quiz-answer-row {
+  display: flex;
+  gap: 10px;
+  width: 100%;
+}
+
+.quiz-answer-row .btn {
+  flex: 1;
+  justify-content: center;
+}
+
+.revision-session-summary {
+  text-align: center;
+  padding: 10px 0;
+}
+
+.revision-session-title {
+  font-size: 1.15rem;
+  font-weight: 700;
+  margin-bottom: 6px;
+}
+
+.revision-session-stats {
+  display: flex;
+  justify-content: center;
+  gap: 14px;
+  flex-wrap: wrap;
+  color: var(--text-muted);
+  font-size: 0.86rem;
+  margin: 10px 0 16px;
+}
+
+.occlusion-face {
+  position: relative;
+  width: 100%;
+}
+
+.occlusion-face-img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  display: block;
+}
+
+.occlusion-mask {
+  position: absolute;
+  background: var(--accent);
+  border-radius: 3px;
+}
+
+.occlusion-editor-wrapper {
+  background: #000;
+}
+
+.occlusion-box {
+  position: absolute;
+  border: 2px dashed #fff;
+  background: rgba(124, 58, 237, 0.35);
+  cursor: move;
+  touch-action: none;
+}
+
+.occlusion-box.selected {
+  border-style: solid;
+  border-color: var(--card-library);
+}
+
+.occlusion-box-delete {
+  position: absolute;
+  top: -12px;
+  right: -12px;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  border: none;
+  background: #c0392b;
+  color: #fff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+
+.hifz-control {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+  margin-top: 10px;
+}
+
+.hifz-chip {
+  padding: 5px 12px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--bg-elevated);
+  color: var(--text-muted);
+  font-size: 0.76rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.hifz-chip.active {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--accent-contrast);
+}
+
+@media (max-width: 480px) {
+  .flashcard-rate-row {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}

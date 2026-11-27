@@ -29,6 +29,7 @@ import { db } from "../lib/firebase.js";
 import { softDeletePdfsInBatch, restorePdfsInBatch, purgePdfsInBatch } from "./myKitabDb.js";
 import { softDeleteNotesInBatch, restoreNotesInBatch, purgeNotesInBatch } from "./notesDb.js";
 import { softDeleteItemsInFolders, restoreItemsInBatch, purgeItemsInBatch } from "./hubItemsDb.js";
+import { softDeleteCardsInFolders, restoreCardsInBatch, purgeCardsInBatch } from "./cardsDb.js";
 
 export const MAX_FOLDER_DEPTH = 3;
 const RECENTLY_DELETED_DAYS = 30;
@@ -154,6 +155,7 @@ export async function deleteFolderCascade(uid, id) {
   await softDeletePdfsInBatch(subtreeIds, id);
   await softDeleteNotesInBatch(subtreeIds, id);
   await softDeleteItemsInFolders(uid, subtreeIds, id);
+  await softDeleteCardsInFolders(uid, subtreeIds, id);
 }
 
 export async function restoreFolderBatch(uid, batchId) {
@@ -169,6 +171,7 @@ export async function restoreFolderBatch(uid, batchId) {
   await restorePdfsInBatch(batchId);
   await restoreNotesInBatch(batchId);
   await restoreItemsInBatch(uid, batchId);
+  await restoreCardsInBatch(uid, batchId);
 }
 
 // Hard-deletes every folder/PDF/note belonging to any deletion batch older
@@ -191,6 +194,7 @@ export async function purgeExpiredDeletions(uid) {
     await purgePdfsInBatch(batchId);
     await purgeNotesInBatch(batchId);
     await purgeItemsInBatch(uid, batchId);
+    await purgeCardsInBatch(uid, batchId);
   }
 }
 

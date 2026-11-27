@@ -1,15 +1,43 @@
+import { useState } from "react";
 import { Link } from "react-router-dom";
-import { NotebookPen, Pause, Play, Trash2, Move } from "lucide-react";
+import { Layers, NotebookPen, Pause, Play, Trash2, Move } from "lucide-react";
 import ArabicText from "../ArabicText.jsx";
+import { useAuth } from "../../context/AuthContext.jsx";
+import { ensureAyahCardForItem } from "../../utils/cardsDb.js";
+import HifzControl from "./HifzControl.jsx";
 import { useLongPress } from "./useLongPress.js";
 
 // A saved ayah's card in the library — Arabic, translation, reference,
 // recitation playback (via the app's existing audio engine — see
 // MyKitab.jsx's handleToggleAyahAudio, which reuses AudioPlayerContext
-// exactly as SurahReader does), a note indicator/button, and the same
-// move/delete affordances every other Hub item card has.
-export default function SavedAyahCard({ item, isPlaying, canPlay, hasNote, onTogglePlay, onRequestMove, onRequestNote, onRequestDelete }) {
+// exactly as SurahReader does), a note indicator/button, the Hifz
+// tracker, a "Make flashcard" button, and the same move/delete
+// affordances every other Hub item card has.
+export default function SavedAyahCard({
+  item,
+  isPlaying,
+  canPlay,
+  hasNote,
+  onTogglePlay,
+  onRequestMove,
+  onRequestNote,
+  onRequestDelete,
+  onHifzChange,
+}) {
+  const { user } = useAuth();
   const longPress = useLongPress(() => onRequestMove(item.id, item.folderId));
+  const [cardMade, setCardMade] = useState(false);
+  const [makingCard, setMakingCard] = useState(false);
+
+  async function handleMakeCard() {
+    setMakingCard(true);
+    try {
+      await ensureAyahCardForItem(user.uid, item);
+      setCardMade(true);
+    } finally {
+      setMakingCard(false);
+    }
+  }
 
   function handleDragStart(e) {
     e.dataTransfer.setData("application/json", JSON.stringify({ type: "ayah", id: item.id }));
@@ -54,6 +82,8 @@ export default function SavedAyahCard({ item, isPlaying, canPlay, hasNote, onTog
       </p>
       <p className="ayah-translation">{item.translation}</p>
 
+      <HifzControl item={item} onChange={(next) => onHifzChange(item.id, next)} />
+
       <div className="saved-ayah-actions">
         {canPlay && (
           <button type="button" className="btn" onClick={() => onTogglePlay(item)}>
@@ -68,6 +98,10 @@ export default function SavedAyahCard({ item, isPlaying, canPlay, hasNote, onTog
         >
           <NotebookPen size={14} strokeWidth={2} />
           {hasNote ? "Edit note" : "Add note"}
+        </button>
+        <button type="button" className="btn" onClick={handleMakeCard} disabled={makingCard || cardMade}>
+          <Layers size={14} strokeWidth={2} />
+          {cardMade ? "Flashcard ready" : makingCard ? "Creating…" : "Make flashcard"}
         </button>
         <Link to={`/surah/${item.ayahRef.surah}#ayah-${item.ayahRef.ayah}`} className="btn">
           Jump to ayah

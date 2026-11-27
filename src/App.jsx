@@ -28,6 +28,8 @@ import MyDuas from "./pages/MyDuas.jsx";
 import MyKitab from "./pages/MyKitab.jsx";
 import MyKitabViewer from "./pages/MyKitabViewer.jsx";
 import PhotoNoteEditor from "./pages/PhotoNoteEditor.jsx";
+import RevisionToday from "./pages/RevisionToday.jsx";
+import RevisionQuiz from "./pages/RevisionQuiz.jsx";
 import Settings from "./pages/Settings.jsx";
 import PremiumGate from "./components/PremiumGate.jsx";
 import PremiumOfferScreen from "./components/PremiumOfferScreen.jsx";
@@ -133,6 +135,22 @@ export default function App() {
                 element={
                   <PremiumGate>
                     <PhotoNoteEditor />
+                  </PremiumGate>
+                }
+              />
+              <Route
+                path="/my-kitab/revision"
+                element={
+                  <PremiumGate>
+                    <RevisionToday />
+                  </PremiumGate>
+                }
+              />
+              <Route
+                path="/my-kitab/quiz"
+                element={
+                  <PremiumGate>
+                    <RevisionQuiz />
                   </PremiumGate>
                 }
               />
