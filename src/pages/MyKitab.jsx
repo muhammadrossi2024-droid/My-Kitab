@@ -1,21 +1,37 @@
 import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
-import { FileText, Folder, Trash2 } from "lucide-react";
+import { ChevronRight, FileText, Folder, LayoutGrid, List, Move, RotateCcw } from "lucide-react";
 import {
-  addAlbum,
   addPdf,
-  deleteAlbum,
   deletePdf,
-  listAlbums,
   listPdfs,
   makePdfId,
-  setPdfAlbum,
+  setPdfFolder,
 } from "../utils/myKitabDb.js";
-import { addNoteAlbum, deleteNoteAlbum, listNoteAlbums, listNotes } from "../utils/notesDb.js";
+import { listNotes, saveNote } from "../utils/notesDb.js";
+import {
+  MAX_FOLDER_DEPTH,
+  deleteFolderCascade,
+  folderPath,
+  listFolders,
+  listRecentlyDeletedFolders,
+  purgeExpiredDeletions,
+  restoreFolderBatch,
+  setFolderPinned,
+} from "../utils/hubDb.js";
+import { migrateLegacyAlbumsToFolders } from "../utils/hubMigrate.js";
 import { extractPdfPages } from "../utils/pdfExtract.js";
 import { searchMyKitab } from "../utils/myKitabSearch.js";
+import { useAuth } from "../context/AuthContext.jsx";
 import SectionHero from "../components/SectionHero.jsx";
 import ConfirmDialog from "../components/ConfirmDialog.jsx";
+import HubModal from "../components/hub/HubModal.jsx";
+import FolderForm from "../components/hub/FolderForm.jsx";
+import FolderCard from "../components/hub/FolderCard.jsx";
+import MoveToFolderSheet from "../components/hub/MoveToFolderSheet.jsx";
+import { useLongPress } from "../components/hub/useLongPress.js";
+
+const VIEW_STORAGE_KEY = "mykitab-hub-view";
 
 // Fallback for when the PDF has no usable /Title metadata — cleans up a raw
 // filename into something readable instead of showing it as-is: exported
@@ -71,20 +87,134 @@ function PdfCoverThumb({ blob }) {
   return <img src={url} alt="" className="mykitab-pdf-thumb" />;
 }
 
+// A PDF row — its own component (not inlined in a .map) so useLongPress can
+// be called once per item, same reasoning as NoteListItem below.
+function PdfListItem({ pdf, onRequestDelete, onRequestMove }) {
+  const longPress = useLongPress(() => onRequestMove(pdf.id, pdf.folderId));
+
+  function handleDragStart(e) {
+    e.dataTransfer.setData("application/json", JSON.stringify({ type: "pdf", id: pdf.id }));
+  }
+
+  return (
+    <li
+      className="mykitab-pdf-item"
+      draggable
+      onDragStart={handleDragStart}
+      onPointerDown={longPress.onPointerDown}
+      onPointerMove={longPress.onPointerMove}
+      onPointerUp={longPress.onPointerUp}
+      onPointerCancel={longPress.onPointerCancel}
+    >
+      <Link
+        to={`/my-kitab/${pdf.id}`}
+        className="mykitab-pdf-info"
+        onClick={(e) => longPress.consumeIfLongPress(e)}
+      >
+        <PdfCoverThumb blob={pdf.coverThumb} />
+        <div className="mykitab-pdf-text">
+          <div className="mykitab-pdf-title">{pdf.title}</div>
+          <div className="mykitab-pdf-meta">
+            {pdf.pageCount} page{pdf.pageCount === 1 ? "" : "s"} · {formatSize(pdf.size)} · added{" "}
+            {formatDate(pdf.addedAt)}
+          </div>
+        </div>
+      </Link>
+      <div className="mykitab-pdf-actions">
+        <button
+          type="button"
+          className="mykitab-move-btn"
+          onClick={() => onRequestMove(pdf.id, pdf.folderId)}
+          aria-label={`Move ${pdf.title}`}
+          title="Move to folder"
+        >
+          <Move size={14} strokeWidth={2} />
+        </button>
+        <button
+          className="mykitab-delete-btn"
+          onClick={() => onRequestDelete(pdf)}
+          aria-label={`Delete ${pdf.title}`}
+          title="Delete"
+        >
+          ×
+        </button>
+      </div>
+    </li>
+  );
+}
+
+function NoteListItem({ note, onRequestMove }) {
+  const longPress = useLongPress(() => onRequestMove(note.id, note.folderId));
+
+  function handleDragStart(e) {
+    e.dataTransfer.setData("application/json", JSON.stringify({ type: "note", id: note.id }));
+  }
+
+  return (
+    <div
+      className="mykitab-note-card"
+      draggable
+      onDragStart={handleDragStart}
+      onPointerDown={longPress.onPointerDown}
+      onPointerMove={longPress.onPointerMove}
+      onPointerUp={longPress.onPointerUp}
+      onPointerCancel={longPress.onPointerCancel}
+    >
+      <div className="mykitab-note-card-top">
+        <div className="mykitab-note-card-source">{note.sourceLabel}</div>
+        <button
+          type="button"
+          className="mykitab-move-btn"
+          onClick={() => onRequestMove(note.id, note.folderId)}
+          aria-label="Move note"
+          title="Move to folder"
+        >
+          <Move size={14} strokeWidth={2} />
+        </button>
+      </div>
+      {note.excerpt && <p className="mykitab-note-card-excerpt">"{note.excerpt}"</p>}
+      <p className="mykitab-note-card-text">{note.text}</p>
+      {note.tags.length > 0 && (
+        <div className="mykitab-note-card-tags">
+          {note.tags.map((tag) => (
+            <span className="note-tag-chip" key={tag}>
+              {tag}
+            </span>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
 export default function MyKitab() {
+  const { user } = useAuth();
+
   const [pdfs, setPdfs] = useState([]);
   const [loadingList, setLoadingList] = useState(true);
   const [uploadStatus, setUploadStatus] = useState(null); // { current, total } while uploading
   const [uploadErrors, setUploadErrors] = useState([]);
   const fileInputRef = useRef(null);
 
-  const [albums, setAlbums] = useState([]);
-  const [activeAlbumId, setActiveAlbumId] = useState(null); // null = "All PDFs"
-  const [showNewAlbumForm, setShowNewAlbumForm] = useState(false);
-  const [newAlbumName, setNewAlbumName] = useState("");
+  const [folders, setFolders] = useState([]);
+  const [foldersLoading, setFoldersLoading] = useState(true);
+  const [folderError, setFolderError] = useState(null);
+  const [activeFolderId, setActiveFolderId] = useState(null); // null = "My Library" root
+  const [view, setView] = useState(() => {
+    try {
+      return localStorage.getItem(VIEW_STORAGE_KEY) === "list" ? "list" : "grid";
+    } catch {
+      return "grid";
+    }
+  });
+  const [folderFormTarget, setFolderFormTarget] = useState(null); // { existing? , parentId } | null
+  const [deleteFolderTarget, setDeleteFolderTarget] = useState(null);
+  const [dragOverFolderId, setDragOverFolderId] = useState(null);
+  const [recentlyDeleted, setRecentlyDeleted] = useState([]);
+  const [showRecentlyDeleted, setShowRecentlyDeleted] = useState(false);
 
   const [deleteTarget, setDeleteTarget] = useState(null); // the pdf record pending confirmation
-  const [deletePdfAlbumTarget, setDeletePdfAlbumTarget] = useState(null);
+  const [moveTarget, setMoveTarget] = useState(null); // { type: "pdf"|"note", id, currentFolderId } | null
 
   const [query, setQuery] = useState("");
   const [results, setResults] = useState(null);
@@ -93,35 +223,41 @@ export default function MyKitab() {
   const requestIdRef = useRef(0);
 
   const [notes, setNotes] = useState([]);
-  const [noteAlbums, setNoteAlbums] = useState([]);
-  const [activeNoteAlbumId, setActiveNoteAlbumId] = useState(null); // null = "All Notes"
-  const [showNewNoteAlbumForm, setShowNewNoteAlbumForm] = useState(false);
-  const [newNoteAlbumName, setNewNoteAlbumName] = useState("");
   const [noteTagFilter, setNoteTagFilter] = useState("");
-  const [deleteNoteAlbumTarget, setDeleteNoteAlbumTarget] = useState(null);
 
   async function refreshList() {
     setPdfs(await listPdfs());
     setLoadingList(false);
   }
 
-  async function refreshAlbums() {
-    setAlbums(await listAlbums());
+  async function refreshFolders() {
+    const fresh = await listFolders(user.uid);
+    setFolders(fresh);
+    setFoldersLoading(false);
+    return fresh;
+  }
+
+  async function refreshRecentlyDeleted() {
+    setRecentlyDeleted(await listRecentlyDeletedFolders(user.uid));
   }
 
   async function refreshNotes() {
     setNotes(await listNotes());
   }
 
-  async function refreshNoteAlbums() {
-    setNoteAlbums(await listNoteAlbums());
-  }
-
   useEffect(() => {
+    migrateLegacyAlbumsToFolders(user.uid)
+      .catch(() => {})
+      .then(() => {
+        refreshFolders().catch((err) => setFolderError(err.message));
+        refreshRecentlyDeleted().catch(() => {});
+        purgeExpiredDeletions(user.uid)
+          .then(() => refreshRecentlyDeleted().catch(() => {}))
+          .catch(() => {});
+      });
     refreshList();
-    refreshAlbums();
     refreshNotes();
-    refreshNoteAlbums();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   useEffect(() => {
@@ -142,6 +278,15 @@ export default function MyKitab() {
     }, 300);
     return () => clearTimeout(debounceRef.current);
   }, [query]);
+
+  function changeView(next) {
+    setView(next);
+    try {
+      localStorage.setItem(VIEW_STORAGE_KEY, next);
+    } catch {
+      // Non-fatal — the toggle still works for this session.
+    }
+  }
 
   async function handleFiles(fileList) {
     const files = Array.from(fileList);
@@ -169,9 +314,9 @@ export default function MyKitab() {
           size: file.size,
           addedAt: Date.now(),
           pageCount: pages.length,
-          // Uploading while viewing a specific album files the new PDF
-          // straight into it, rather than always landing in "All PDFs".
-          albumId: activeAlbumId,
+          // Uploading while viewing a specific folder files the new PDF
+          // straight into it, rather than always landing at the root.
+          folderId: activeFolderId,
           blob: file, // the original File, stored as-is — no re-encoding/compression
           coverThumb,
           pages,
@@ -197,58 +342,103 @@ export default function MyKitab() {
     await refreshList();
   }
 
-  async function handleCreateAlbum(e) {
+  function requestMove(type, id, currentFolderId) {
+    setMoveTarget({ type, id, currentFolderId });
+  }
+
+  async function handleMoveItem(type, id, folderId) {
+    if (type === "pdf") {
+      await setPdfFolder(id, folderId);
+      await refreshList();
+    } else {
+      const note = notes.find((n) => n.id === id);
+      if (note) {
+        await saveNote({ ...note, folderId, updatedAt: Date.now() });
+        await refreshNotes();
+      }
+    }
+  }
+
+  async function handlePickMoveTarget(folderId) {
+    if (moveTarget) await handleMoveItem(moveTarget.type, moveTarget.id, folderId);
+    setMoveTarget(null);
+  }
+
+  function handleDropOnFolder(e, folderId) {
     e.preventDefault();
-    const name = newAlbumName.trim();
-    if (!name) return;
-    await addAlbum(name);
-    setNewAlbumName("");
-    setShowNewAlbumForm(false);
-    await refreshAlbums();
+    setDragOverFolderId(null);
+    let data;
+    try {
+      data = JSON.parse(e.dataTransfer.getData("application/json"));
+    } catch {
+      return;
+    }
+    if (!data?.type || !data?.id) return;
+    handleMoveItem(data.type, data.id, folderId);
   }
 
-  async function handleMovePdf(pdfId, albumId) {
-    await setPdfAlbum(pdfId, albumId || null);
+  async function handlePinToggle(folder) {
+    await setFolderPinned(user.uid, folder.id, !folder.pinned);
+    await refreshFolders();
+  }
+
+  async function confirmDeleteFolder() {
+    if (!deleteFolderTarget) return;
+    const target = deleteFolderTarget;
+    try {
+      await deleteFolderCascade(user.uid, target.id);
+    } catch (err) {
+      setFolderError(err.message || "Couldn't delete this folder.");
+    }
+    setDeleteFolderTarget(null);
+    const fresh = await refreshFolders();
+    if (activeFolderId && !fresh.some((f) => f.id === activeFolderId)) {
+      setActiveFolderId(target.parentId ?? null);
+    }
     await refreshList();
-  }
-
-  async function confirmDeletePdfAlbum() {
-    if (!deletePdfAlbumTarget) return;
-    await deleteAlbum(deletePdfAlbumTarget.id);
-    if (activeAlbumId === deletePdfAlbumTarget.id) setActiveAlbumId(null);
-    setDeletePdfAlbumTarget(null);
-    await refreshAlbums();
-    await refreshList();
-  }
-
-  async function handleCreateNoteAlbum(e) {
-    e.preventDefault();
-    const name = newNoteAlbumName.trim();
-    if (!name) return;
-    await addNoteAlbum(name);
-    setNewNoteAlbumName("");
-    setShowNewNoteAlbumForm(false);
-    await refreshNoteAlbums();
-  }
-
-  async function confirmDeleteNoteAlbum() {
-    if (!deleteNoteAlbumTarget) return;
-    await deleteNoteAlbum(deleteNoteAlbumTarget.id);
-    if (activeNoteAlbumId === deleteNoteAlbumTarget.id) setActiveNoteAlbumId(null);
-    setDeleteNoteAlbumTarget(null);
-    await refreshNoteAlbums();
     await refreshNotes();
+    await refreshRecentlyDeleted();
   }
 
-  const visiblePdfs = activeAlbumId ? pdfs.filter((p) => p.albumId === activeAlbumId) : pdfs;
+  async function handleRestoreFolder(folder) {
+    await restoreFolderBatch(user.uid, folder.id);
+    await refreshFolders();
+    await refreshList();
+    await refreshNotes();
+    await refreshRecentlyDeleted();
+  }
 
-  const visibleNotes = notes
-    .filter((n) => (activeNoteAlbumId ? n.albumId === activeNoteAlbumId : true))
-    .filter((n) => {
-      const q = noteTagFilter.trim().toLowerCase();
-      if (!q) return true;
-      return n.tags.some((t) => t.toLowerCase().includes(q));
-    });
+  const breadcrumbPath = folderPath(folders, activeFolderId);
+  const activeFolder = breadcrumbPath[breadcrumbPath.length - 1] || null;
+  const childFolders = folders.filter((f) => f.parentId === activeFolderId);
+  const canCreateFolderHere = !activeFolder || activeFolder.depth < MAX_FOLDER_DEPTH;
+
+  const visiblePdfs = pdfs.filter((p) => p.folderId === activeFolderId);
+  const visibleNotesAll = notes.filter((n) => n.folderId === activeFolderId);
+  const visibleNotes = visibleNotesAll.filter((n) => {
+    const q = noteTagFilter.trim().toLowerCase();
+    if (!q) return true;
+    return n.tags.some((t) => t.toLowerCase().includes(q));
+  });
+
+  function folderItemCount(folder) {
+    return pdfs.filter((p) => p.folderId === folder.id).length + notes.filter((n) => n.folderId === folder.id).length;
+  }
+
+  // "Last revised" is approximated for now from the most recent
+  // addedAt/updatedAt of whatever's directly filed into the folder — the
+  // real spaced-repetition review date replaces this once the Revision
+  // Engine (Stage 4) exists.
+  function folderLastRevisedLabel(folder) {
+    const times = [
+      ...pdfs.filter((p) => p.folderId === folder.id).map((p) => p.addedAt),
+      ...notes.filter((n) => n.folderId === folder.id).map((n) => n.updatedAt),
+    ];
+    if (times.length === 0) return null;
+    return formatDate(Math.max(...times));
+  }
+
+  const folderSectionEmpty = childFolders.length === 0 && visiblePdfs.length === 0 && visibleNotesAll.length === 0;
 
   return (
     <div className="page-library">
@@ -258,8 +448,134 @@ export default function MyKitab() {
         description="Your personal collection of Islamic knowledge — upload PDFs and keep them organized and searchable."
       />
 
+      <div className="card mykitab-folders-card">
+        <div className="hub-folders-header">
+          <div className="form-row-label" style={{ marginBottom: 0 }}>
+            Folders
+          </div>
+          <div className="hub-view-toggle">
+            <button
+              type="button"
+              className={"hub-view-btn" + (view === "grid" ? " active" : "")}
+              onClick={() => changeView("grid")}
+              aria-label="Grid view"
+              aria-pressed={view === "grid"}
+              title="Grid view"
+            >
+              <LayoutGrid size={15} strokeWidth={2} />
+            </button>
+            <button
+              type="button"
+              className={"hub-view-btn" + (view === "list" ? " active" : "")}
+              onClick={() => changeView("list")}
+              aria-label="List view"
+              aria-pressed={view === "list"}
+              title="List view"
+            >
+              <List size={15} strokeWidth={2} />
+            </button>
+          </div>
+        </div>
+
+        {folderError && <p className="folder-form-error">{folderError}</p>}
+
+        <div className="hub-breadcrumbs">
+          <button
+            type="button"
+            className={"hub-breadcrumb-link" + (activeFolderId === null ? " active" : "")}
+            onClick={() => setActiveFolderId(null)}
+          >
+            My Library
+          </button>
+          {breadcrumbPath.map((f) => (
+            <span key={f.id} className="hub-breadcrumb-crumb">
+              <ChevronRight size={13} className="hub-breadcrumb-sep" aria-hidden="true" />
+              <button
+                type="button"
+                className={"hub-breadcrumb-link" + (activeFolderId === f.id ? " active" : "")}
+                onClick={() => setActiveFolderId(f.id)}
+              >
+                {f.emoji} {f.name}
+              </button>
+            </span>
+          ))}
+        </div>
+
+        {recentlyDeleted.length > 0 && (
+          <button
+            type="button"
+            className="hub-recently-deleted-toggle"
+            onClick={() => setShowRecentlyDeleted((v) => !v)}
+          >
+            Recently deleted ({recentlyDeleted.length})
+          </button>
+        )}
+
+        {showRecentlyDeleted && (
+          <div className="hub-recently-deleted-list">
+            {recentlyDeleted.map((f) => (
+              <div className="hub-recently-deleted-row" key={f.id}>
+                <span>
+                  {f.emoji} {f.name}
+                </span>
+                <button type="button" className="btn" onClick={() => handleRestoreFolder(f)}>
+                  <RotateCcw size={13} strokeWidth={2} /> Restore
+                </button>
+              </div>
+            ))}
+            <p className="hub-recently-deleted-note">
+              Deleted folders (and what was filed in them) are kept here for 30 days before being removed for good.
+            </p>
+          </div>
+        )}
+
+        {foldersLoading ? (
+          <div className="loading-state">Loading your folders…</div>
+        ) : folderSectionEmpty ? (
+          <div className="empty-state">
+            {activeFolderId
+              ? "This folder is empty."
+              : 'No folders yet — tap "New folder" to start organizing your library.'}
+          </div>
+        ) : (
+          <div className={"hub-folder-" + view}>
+            {childFolders.map((folder) => (
+              <FolderCard
+                key={folder.id}
+                folder={folder}
+                view={view}
+                itemCount={folderItemCount(folder)}
+                lastRevisedLabel={folderLastRevisedLabel(folder)}
+                dragOver={dragOverFolderId === folder.id}
+                onOpen={() => setActiveFolderId(folder.id)}
+                onPinToggle={() => handlePinToggle(folder)}
+                onEdit={() => setFolderFormTarget({ existing: folder })}
+                onDeleteRequest={() => setDeleteFolderTarget(folder)}
+                onDragOver={(e) => {
+                  e.preventDefault();
+                  setDragOverFolderId(folder.id);
+                }}
+                onDragLeave={() => setDragOverFolderId((id) => (id === folder.id ? null : id))}
+                onDrop={(e) => handleDropOnFolder(e, folder.id)}
+              />
+            ))}
+          </div>
+        )}
+
+        {canCreateFolderHere && (
+          <button
+            type="button"
+            className="mykitab-album-chip-new"
+            style={{ marginTop: 14 }}
+            onClick={() => setFolderFormTarget({ parentId: activeFolderId })}
+          >
+            + New folder
+          </button>
+        )}
+      </div>
+
       <div className="card mykitab-library-card">
-        <div className="form-row-label">Your library</div>
+        <div className="form-row-label">Your library{activeFolder ? ` — ${activeFolder.name}` : ""}</div>
         <p style={{ color: "var(--text-muted)", marginBottom: 16 }}>
           Upload your own PDFs to keep them here, on this device, at their original quality.
         </p>
@@ -291,173 +607,39 @@ export default function MyKitab() {
           </div>
         )}
 
-        {(albums.length > 0 || pdfs.length > 0) && (
-          <div className="mykitab-album-row">
-            <button
-              className={"mykitab-album-chip" + (activeAlbumId === null ? " active" : "")}
-              onClick={() => setActiveAlbumId(null)}
-            >
-              All PDFs
-            </button>
-            {albums.map((a) => (
-              <span
-                key={a.id}
-                className={"mykitab-album-chip-wrap" + (activeAlbumId === a.id ? " active" : "")}
-              >
-                <button className="mykitab-album-chip-label" onClick={() => setActiveAlbumId(a.id)}>
-                  {a.name}
-                </button>
-                <button
-                  className="mykitab-album-chip-delete"
-                  onClick={() => setDeletePdfAlbumTarget(a)}
-                  aria-label={`Delete album ${a.name}`}
-                  title="Delete album"
-                >
-                  <Trash2 size={12} strokeWidth={2} />
-                </button>
-              </span>
-            ))}
-            <button
-              className="mykitab-album-chip-new"
-              onClick={() => setShowNewAlbumForm((v) => !v)}
-            >
-              + New album
-            </button>
-          </div>
-        )}
-
-        {showNewAlbumForm && (
-          <form className="mykitab-new-album-form" onSubmit={handleCreateAlbum}>
-            <input
-              className="mykitab-new-album-input"
-              placeholder="Album name"
-              value={newAlbumName}
-              onChange={(e) => setNewAlbumName(e.target.value)}
-              autoFocus
-            />
-            <button type="submit" className="btn btn-primary">
-              Create
-            </button>
-          </form>
-        )}
-
         {!loadingList && visiblePdfs.length === 0 && (
           <div className="empty-state">
             {pdfs.length === 0
               ? 'No PDFs added yet — tap "Add PDF" to upload one.'
-              : "No PDFs in this album yet."}
+              : "No PDFs in this folder yet."}
           </div>
         )}
 
         {visiblePdfs.length > 0 && (
           <ul className="mykitab-pdf-list">
             {visiblePdfs.map((pdf) => (
-              <li className="mykitab-pdf-item" key={pdf.id}>
-                <Link to={`/my-kitab/${pdf.id}`} className="mykitab-pdf-info">
-                  <PdfCoverThumb blob={pdf.coverThumb} />
-                  <div className="mykitab-pdf-text">
-                    <div className="mykitab-pdf-title">{pdf.title}</div>
-                    <div className="mykitab-pdf-meta">
-                      {pdf.pageCount} page{pdf.pageCount === 1 ? "" : "s"} · {formatSize(pdf.size)} ·
-                      added {formatDate(pdf.addedAt)}
-                    </div>
-                  </div>
-                </Link>
-                <div className="mykitab-pdf-actions">
-                  {albums.length > 0 && (
-                    <select
-                      className="mykitab-album-select"
-                      value={pdf.albumId || ""}
-                      onChange={(e) => handleMovePdf(pdf.id, e.target.value)}
-                      aria-label={`Move ${pdf.title} to album`}
-                    >
-                      <option value="">No album</option>
-                      {albums.map((a) => (
-                        <option key={a.id} value={a.id}>
-                          {a.name}
-                        </option>
-                      ))}
-                    </select>
-                  )}
-                  <button
-                    className="mykitab-delete-btn"
-                    onClick={() => requestDelete(pdf)}
-                    aria-label={`Delete ${pdf.title}`}
-                    title="Delete"
-                  >
-                    ×
-                  </button>
-                </div>
-              </li>
+              <PdfListItem
+                key={pdf.id}
+                pdf={pdf}
+                onRequestDelete={requestDelete}
+                onRequestMove={(id, folderId) => requestMove("pdf", id, folderId)}
+              />
             ))}
           </ul>
         )}
       </div>
 
       <div className="card mykitab-notes-card">
-        <div className="form-row-label">Your notes</div>
+        <div className="form-row-label">Your notes{activeFolder ? ` — ${activeFolder.name}` : ""}</div>
         <p style={{ color: "var(--text-muted)", marginBottom: 16 }}>
           Notes taken by flipping an ayah in the Quran, a page in Mutoon, or via the note button on
-          any of your uploaded PDFs — all end up here, organized into albums.
+          any of your uploaded PDFs — all end up here, organized into folders.
         </p>
 
-        {(noteAlbums.length > 0 || notes.length > 0) && (
-          <div className="mykitab-album-row">
-            <button
-              className={"mykitab-album-chip" + (activeNoteAlbumId === null ? " active" : "")}
-              onClick={() => setActiveNoteAlbumId(null)}
-            >
-              All Notes
-            </button>
-            {noteAlbums.map((a) => (
-              <span
-                key={a.id}
-                className={"mykitab-album-chip-wrap" + (activeNoteAlbumId === a.id ? " active" : "")}
-              >
-                <button
-                  className="mykitab-album-chip-label"
-                  onClick={() => setActiveNoteAlbumId(a.id)}
-                >
-                  {a.name}
-                </button>
-                <button
-                  className="mykitab-album-chip-delete"
-                  onClick={() => setDeleteNoteAlbumTarget(a)}
-                  aria-label={`Delete album ${a.name}`}
-                  title="Delete album"
-                >
-                  <Trash2 size={12} strokeWidth={2} />
-                </button>
-              </span>
-            ))}
-            <button
-              className="mykitab-album-chip-new"
-              onClick={() => setShowNewNoteAlbumForm((v) => !v)}
-            >
-              + New album
-            </button>
-          </div>
-        )}
-
-        {showNewNoteAlbumForm && (
-          <form className="mykitab-new-album-form" onSubmit={handleCreateNoteAlbum}>
-            <input
-              className="mykitab-new-album-input"
-              placeholder="Album name"
-              value={newNoteAlbumName}
-              onChange={(e) => setNewNoteAlbumName(e.target.value)}
-              autoFocus
-            />
-            <button type="submit" className="btn btn-primary">
-              Create
-            </button>
-          </form>
-        )}
-
-        {notes.length > 0 && (
+        {visibleNotesAll.length > 0 && (
           <input
             className="search-input"
-            style={{ marginTop: 14, marginBottom: 0 }}
+            style={{ marginBottom: 0 }}
             placeholder="Filter by tag…"
             value={noteTagFilter}
             onChange={(e) => setNoteTagFilter(e.target.value)}
@@ -469,6 +651,10 @@ export default function MyKitab() {
             No notes yet — tap the notebook icon on an ayah, a Mutoon page, or a PDF page to add
             one.
           </div>
+        ) : visibleNotesAll.length === 0 ? (
+          <div className="empty-state" style={{ marginTop: 16 }}>
+            No notes in this folder yet.
+          </div>
         ) : visibleNotes.length === 0 ? (
           <div className="empty-state" style={{ marginTop: 16 }}>
             No notes match this filter.
@@ -476,20 +662,11 @@ export default function MyKitab() {
         ) : (
           <div className="mykitab-note-list">
             {visibleNotes.map((note) => (
-              <div className="mykitab-note-card" key={note.id}>
-                <div className="mykitab-note-card-source">{note.sourceLabel}</div>
-                {note.excerpt && <p className="mykitab-note-card-excerpt">"{note.excerpt}"</p>}
-                <p className="mykitab-note-card-text">{note.text}</p>
-                {note.tags.length > 0 && (
-                  <div className="mykitab-note-card-tags">
-                    {note.tags.map((tag) => (
-                      <span className="note-tag-chip" key={tag}>
-                        {tag}
-                      </span>
-                    ))}
-                  </div>
-                )}
-              </div>
+              <NoteListItem
+                key={note.id}
+                note={note}
+                onRequestMove={(id, folderId) => requestMove("note", id, folderId)}
+              />
             ))}
           </div>
         )}
@@ -540,6 +717,30 @@ export default function MyKitab() {
         )}
       </div>
 
+      {folderFormTarget && (
+        <HubModal title={folderFormTarget.existing ? "Edit folder" : "New folder"} onClose={() => setFolderFormTarget(null)}>
+          <FolderForm
+            existing={folderFormTarget.existing}
+            parentId={folderFormTarget.parentId}
+            onSaved={async () => {
+              setFolderFormTarget(null);
+              await refreshFolders();
+            }}
+            onCancel={() => setFolderFormTarget(null)}
+          />
+        </HubModal>
+      )}
+
+      {moveTarget && (
+        <MoveToFolderSheet
+          title="Move to folder"
+          folders={folders}
+          currentFolderId={moveTarget.currentFolderId}
+          onPick={handlePickMoveTarget}
+          onClose={() => setMoveTarget(null)}
+        />
+      )}
+
       {deleteTarget && (
         <ConfirmDialog
           title="Delete this PDF?"
@@ -550,23 +751,13 @@ export default function MyKitab() {
         />
       )}
 
-      {deletePdfAlbumTarget && (
+      {deleteFolderTarget && (
         <ConfirmDialog
-          title="Delete this album?"
-          message={`"${deletePdfAlbumTarget.name}" will be deleted. Its PDFs aren't removed — they just move back to "All PDFs". This cannot be undone.`}
+          title="Delete this folder?"
+          message={`"${deleteFolderTarget.name}" and everything filed in it (including any subfolders) will move to Recently Deleted for 30 days, then be removed for good.`}
           confirmLabel="Delete"
-          onCancel={() => setDeletePdfAlbumTarget(null)}
-          onConfirm={confirmDeletePdfAlbum}
-        />
-      )}
-
-      {deleteNoteAlbumTarget && (
-        <ConfirmDialog
-          title="Delete this album?"
-          message={`"${deleteNoteAlbumTarget.name}" will be deleted. Its notes aren't removed — they just move back to "All Notes". This cannot be undone.`}
-          confirmLabel="Delete"
-          onCancel={() => setDeleteNoteAlbumTarget(null)}
-          onConfirm={confirmDeleteNoteAlbum}
+          onCancel={() => setDeleteFolderTarget(null)}
+          onConfirm={confirmDeleteFolder}
         />
       )}
     </div>

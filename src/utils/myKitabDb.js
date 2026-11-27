@@ -2,10 +2,14 @@
 // the uploaded PDF's blob plus its extracted per-page text (so search never
 // has to re-parse the PDF), stored client-side per-browser like the app's
 // existing localStorage progress/settings and Cache Storage offline audio.
+// Deliberately kept local-only even after the Revision Hub's folders moved
+// to Firestore (see utils/hubDb.js): a PDF's `folderId` just points at one
+// of those cloud folder ids, but the PDF itself — including its original
+// file — never leaves this device, so a laptop upload doesn't try to push
+// a large blob down to a phone on mobile data.
 const DB_NAME = "quran-app-my-kitab";
-const DB_VERSION = 2; // v2 added the "albums" store (see ALBUMS_STORE below)
+const DB_VERSION = 2;
 const STORE = "pdfs";
-const ALBUMS_STORE = "albums";
 
 function openDb() {
   return new Promise((resolve, reject) => {
@@ -15,9 +19,12 @@ function openDb() {
       if (!db.objectStoreNames.contains(STORE)) {
         db.createObjectStore(STORE, { keyPath: "id" });
       }
-      if (!db.objectStoreNames.contains(ALBUMS_STORE)) {
-        db.createObjectStore(ALBUMS_STORE, { keyPath: "id" });
-      }
+      // v2 also created an "albums" store, since replaced by the Revision
+      // Hub's shared Firestore folder tree (hubDb.js) — no longer created
+      // for new databases, but intentionally left untouched (and unused)
+      // in any existing database that already has it, since IndexedDB
+      // can't drop a store without a version bump and there's nothing in
+      // it worth migrating around for.
     };
     req.onsuccess = () => resolve(req.result);
     req.onerror = () => reject(req.error);
@@ -39,14 +46,26 @@ function txToPromise(tx) {
   });
 }
 
-// record: { id, title, name, size, addedAt, pageCount, albumId, blob,
-//           coverThumb, pages: [{ pageNumber, text }] }
-// albumId is null for a PDF not filed into any album. coverThumb is a small
-// PNG Blob of the rendered first page, or null if it couldn't be generated.
+// Reads a record's effective folder id, falling back to the pre-Hub
+// `albumId` field for a PDF not yet touched by hubMigrate.js's one-time
+// migration (it renames the field in place, but this keeps old records
+// usable even if that migration hasn't run yet for some reason).
+function effectiveFolderId(record) {
+  if (record.folderId !== undefined) return record.folderId;
+  return record.albumId ?? null;
+}
+
+// record: { id, title, name, size, addedAt, pageCount, folderId, blob,
+//           coverThumb, pages: [{ pageNumber, text }], deletedAt,
+//           deletionBatchId }
+// folderId is null for a PDF not filed into any folder. coverThumb is a
+// small PNG Blob of the rendered first page, or null if it couldn't be
+// generated. deletedAt/deletionBatchId implement "Recently deleted" when a
+// folder this PDF was filed into gets deleted — see hubDb.js.
 export async function addPdf(record) {
   const db = await openDb();
   const tx = db.transaction(STORE, "readwrite");
-  tx.objectStore(STORE).put(record);
+  tx.objectStore(STORE).put({ deletedAt: null, deletionBatchId: null, ...record });
   await txToPromise(tx);
 }
 
@@ -58,24 +77,28 @@ export async function listPdfs() {
   const tx = db.transaction(STORE, "readonly");
   const all = await reqToPromise(tx.objectStore(STORE).getAll());
   return all
-    .map(({ id, title, name, size, addedAt, pageCount, albumId, coverThumb }) => ({
+    .filter((r) => !r.deletedAt)
+    .map(({ id, title, name, size, addedAt, pageCount, coverThumb, ...rest }) => ({
       id,
       title,
       name,
       size,
       addedAt,
       pageCount,
-      albumId: albumId ?? null,
+      folderId: effectiveFolderId(rest),
       coverThumb: coverThumb ?? null,
     }))
     .sort((a, b) => b.addedAt - a.addedAt);
 }
 
-// Full records including extracted page text, for search only.
+// Full records including extracted page text, for search only. Excludes
+// soft-deleted PDFs — content pending permanent deletion shouldn't surface
+// in search results.
 export async function getAllPdfsFull() {
   const db = await openDb();
   const tx = db.transaction(STORE, "readonly");
-  return reqToPromise(tx.objectStore(STORE).getAll());
+  const all = await reqToPromise(tx.objectStore(STORE).getAll());
+  return all.filter((r) => !r.deletedAt);
 }
 
 // One full record (blob + pages) — for opening a single PDF in the viewer.
@@ -92,62 +115,62 @@ export async function deletePdf(id) {
   await txToPromise(tx);
 }
 
-// Moves a PDF into an album, or back to "All PDFs" when albumId is null.
-export async function setPdfAlbum(id, albumId) {
+// Moves a PDF into a folder, or back to "All PDFs" when folderId is null.
+export async function setPdfFolder(id, folderId) {
   const db = await openDb();
   const tx = db.transaction(STORE, "readwrite");
   const store = tx.objectStore(STORE);
   const record = await reqToPromise(store.get(id));
   if (record) {
-    record.albumId = albumId;
+    record.folderId = folderId;
+    delete record.albumId;
     store.put(record);
   }
   await txToPromise(tx);
 }
 
-// album: { id, name, createdAt }
-export async function listAlbums() {
+// Soft-deletes every PDF filed into one of `folderIds`, tagging it with
+// `deletionBatchId` so hubDb.restoreFolderBatch()/purgeExpiredDeletions()
+// can find it again later. Called from hubDb.deleteFolderCascade().
+export async function softDeletePdfsInBatch(folderIds, deletionBatchId) {
   const db = await openDb();
-  const tx = db.transaction(ALBUMS_STORE, "readonly");
-  const all = await reqToPromise(tx.objectStore(ALBUMS_STORE).getAll());
-  return all.sort((a, b) => a.createdAt - b.createdAt);
-}
-
-export async function addAlbum(name) {
-  const db = await openDb();
-  const tx = db.transaction(ALBUMS_STORE, "readwrite");
-  const album = { id: makePdfId(), name, createdAt: Date.now() };
-  tx.objectStore(ALBUMS_STORE).put(album);
-  await txToPromise(tx);
-  return album;
-}
-
-export async function renameAlbum(id, name) {
-  const db = await openDb();
-  const tx = db.transaction(ALBUMS_STORE, "readwrite");
-  const store = tx.objectStore(ALBUMS_STORE);
-  const album = await reqToPromise(store.get(id));
-  if (album) {
-    album.name = name;
-    store.put(album);
-  }
-  await txToPromise(tx);
-}
-
-// Deletes an album and un-files any PDFs that were in it (they fall back to
-// "All PDFs" rather than being deleted themselves).
-export async function deleteAlbum(id) {
-  const db = await openDb();
-  const tx = db.transaction([STORE, ALBUMS_STORE], "readwrite");
-  const pdfStore = tx.objectStore(STORE);
-  const allPdfs = await reqToPromise(pdfStore.getAll());
-  for (const record of allPdfs) {
-    if (record.albumId === id) {
-      record.albumId = null;
-      pdfStore.put(record);
+  const tx = db.transaction(STORE, "readwrite");
+  const store = tx.objectStore(STORE);
+  const all = await reqToPromise(store.getAll());
+  const now = Date.now();
+  for (const record of all) {
+    if (folderIds.includes(effectiveFolderId(record))) {
+      record.deletedAt = now;
+      record.deletionBatchId = deletionBatchId;
+      store.put(record);
     }
   }
-  tx.objectStore(ALBUMS_STORE).delete(id);
+  await txToPromise(tx);
+}
+
+export async function restorePdfsInBatch(deletionBatchId) {
+  const db = await openDb();
+  const tx = db.transaction(STORE, "readwrite");
+  const store = tx.objectStore(STORE);
+  const all = await reqToPromise(store.getAll());
+  for (const record of all) {
+    if (record.deletionBatchId === deletionBatchId) {
+      record.deletedAt = null;
+      record.deletionBatchId = null;
+      store.put(record);
+    }
+  }
+  await txToPromise(tx);
+}
+
+export async function purgePdfsInBatch(deletionBatchId) {
+  const db = await openDb();
+  const tx = db.transaction(STORE, "readwrite");
+  const store = tx.objectStore(STORE);
+  const all = await reqToPromise(store.getAll());
+  for (const record of all) {
+    if (record.deletionBatchId === deletionBatchId) store.delete(record.id);
+  }
   await txToPromise(tx);
 }
 

@@ -1,6 +1,8 @@
 import { useEffect, useState } from "react";
 import { Plus, X } from "lucide-react";
-import { addNoteAlbum, deleteNote, listNoteAlbums, makeNoteId, saveNote } from "../utils/notesDb.js";
+import { deleteNote, makeNoteId, saveNote } from "../utils/notesDb.js";
+import { createFolder, flattenFolders, listFolders } from "../utils/hubDb.js";
+import { useAuth } from "../context/AuthContext.jsx";
 
 // The note-taking form itself — shared verbatim by the Quran/Mutoon flip
 // cards (as the card's back face) and the PDF viewer's note popover (which
@@ -17,18 +19,21 @@ export default function NoteEditor({
   onDeleted,
   onCancel,
 }) {
+  const { user } = useAuth();
   const [text, setText] = useState(existing?.text || "");
   const [tags, setTags] = useState(existing?.tags || []);
   const [tagInput, setTagInput] = useState("");
-  const [albumId, setAlbumId] = useState(existing?.albumId ?? null);
-  const [albums, setAlbums] = useState([]);
-  const [addingAlbum, setAddingAlbum] = useState(false);
-  const [newAlbumName, setNewAlbumName] = useState("");
+  const [folderId, setFolderId] = useState(existing?.folderId ?? null);
+  const [folders, setFolders] = useState([]);
+  const [addingFolder, setAddingFolder] = useState(false);
+  const [newFolderName, setNewFolderName] = useState("");
   const [saving, setSaving] = useState(false);
 
   useEffect(() => {
-    listNoteAlbums().then(setAlbums);
-  }, []);
+    listFolders(user.uid).then(setFolders).catch(() => setFolders([]));
+  }, [user.uid]);
+
+  const flatFolders = flattenFolders(folders);
 
   function commitTag() {
     const t = tagInput.trim();
@@ -51,15 +56,15 @@ export default function NoteEditor({
     setTags(tags.filter((t) => t !== tag));
   }
 
-  async function handleCreateAlbum(e) {
+  async function handleCreateFolder(e) {
     e.preventDefault();
-    const name = newAlbumName.trim();
+    const name = newFolderName.trim();
     if (!name) return;
-    const album = await addNoteAlbum(name);
-    setAlbums((prev) => [...prev, album]);
-    setAlbumId(album.id);
-    setNewAlbumName("");
-    setAddingAlbum(false);
+    const folder = await createFolder(user.uid, { name });
+    setFolders((prev) => [...prev, folder]);
+    setFolderId(folder.id);
+    setNewFolderName("");
+    setAddingFolder(false);
   }
 
   async function handleSave() {
@@ -76,7 +81,7 @@ export default function NoteEditor({
       excerpt,
       text: trimmed,
       tags,
-      albumId,
+      folderId,
       createdAt: existing?.createdAt || Date.now(),
       updatedAt: Date.now(),
     };
@@ -124,13 +129,13 @@ export default function NoteEditor({
       </div>
 
       <div className="note-editor-album-row">
-        {addingAlbum ? (
-          <form className="note-editor-new-album" onSubmit={handleCreateAlbum}>
+        {addingFolder ? (
+          <form className="note-editor-new-album" onSubmit={handleCreateFolder}>
             <input
               className="mykitab-new-album-input"
-              placeholder="Album name"
-              value={newAlbumName}
-              onChange={(e) => setNewAlbumName(e.target.value)}
+              placeholder="Folder name"
+              value={newFolderName}
+              onChange={(e) => setNewFolderName(e.target.value)}
               autoFocus
             />
             <button type="submit" className="btn btn-primary">
@@ -141,23 +146,24 @@ export default function NoteEditor({
           <>
             <select
               className="select-input note-editor-album-select"
-              value={albumId ?? ""}
-              onChange={(e) => setAlbumId(e.target.value || null)}
-              aria-label="Album"
+              value={folderId ?? ""}
+              onChange={(e) => setFolderId(e.target.value || null)}
+              aria-label="Folder"
             >
-              <option value="">No album</option>
-              {albums.map((a) => (
-                <option key={a.id} value={a.id}>
-                  {a.name}
+              <option value="">No folder</option>
+              {flatFolders.map(({ folder, depth }) => (
+                <option key={folder.id} value={folder.id}>
+                  {"— ".repeat(depth)}
+                  {folder.emoji} {folder.name}
                 </option>
               ))}
             </select>
             <button
               type="button"
               className="note-editor-new-album-btn"
-              onClick={() => setAddingAlbum(true)}
-              title="New album"
-              aria-label="New album"
+              onClick={() => setAddingFolder(true)}
+              title="New folder"
+              aria-label="New folder"
             >
               <Plus size={14} strokeWidth={2.5} />
             </button>

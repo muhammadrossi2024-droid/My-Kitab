@@ -4245,3 +4245,440 @@ a {
     max-width: 720px;
   }
 }
+
+/* ==========================================================================
+   Revision Hub — Stage 1 (folders). Lives entirely inside .page-library's
+   own wrapper, so every rule below automatically gets My Library's purple
+   --accent/--card-library scoping from the block near the top of this file
+   — nothing here redeclares color tokens of its own.
+   ========================================================================== */
+
+.hub-folders-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.hub-view-toggle {
+  display: flex;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  overflow: hidden;
+  flex-shrink: 0;
+}
+
+.hub-view-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  border: none;
+  background: var(--bg-elevated);
+  color: var(--text-muted);
+  cursor: pointer;
+}
+
+.hub-view-btn + .hub-view-btn {
+  border-left: 1px solid var(--border);
+}
+
+.hub-view-btn.active {
+  background: var(--accent);
+  color: var(--accent-contrast);
+}
+
+.hub-breadcrumbs {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 2px;
+  margin-top: 14px;
+}
+
+.hub-breadcrumb-crumb {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.hub-breadcrumb-sep {
+  color: var(--text-muted);
+  flex-shrink: 0;
+}
+
+.hub-breadcrumb-link {
+  padding: 4px 6px;
+  border: none;
+  background: none;
+  color: var(--text-muted);
+  font-size: 0.86rem;
+  font-weight: 600;
+  cursor: pointer;
+  border-radius: 6px;
+  white-space: nowrap;
+}
+
+.hub-breadcrumb-link.active {
+  color: var(--accent);
+}
+
+.hub-recently-deleted-toggle {
+  display: inline-block;
+  margin-top: 12px;
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--text-muted);
+  font-size: 0.8rem;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.hub-recently-deleted-list {
+  margin-top: 10px;
+  padding: 12px;
+  border: 1px dashed var(--border);
+  border-radius: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.hub-recently-deleted-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  font-size: 0.88rem;
+}
+
+.hub-recently-deleted-row .btn {
+  padding: 5px 10px;
+  font-size: 0.78rem;
+}
+
+.hub-recently-deleted-note {
+  margin: 4px 0 0;
+  font-size: 0.76rem;
+  color: var(--text-muted);
+}
+
+.hub-folder-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+  gap: 10px;
+  margin-top: 14px;
+}
+
+.hub-folder-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 14px;
+}
+
+.folder-card {
+  --folder-color: var(--card-library);
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px;
+  border: 1.5px solid var(--border);
+  border-radius: 14px;
+  background: var(--bg);
+  cursor: pointer;
+  transition: border-color 0.2s ease, transform 0.15s ease;
+}
+
+.folder-card.drag-over {
+  border-color: var(--folder-color);
+  background: var(--chip-bg);
+  transform: scale(1.02);
+}
+
+.folder-card-grid {
+  flex-direction: column;
+  align-items: flex-start;
+  text-align: left;
+}
+
+.folder-card-badge {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 38px;
+  height: 38px;
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--folder-color) 18%, var(--bg-elevated));
+  font-size: 1.2rem;
+  flex-shrink: 0;
+}
+
+.folder-card-grid .folder-card-badge {
+  width: 44px;
+  height: 44px;
+  font-size: 1.4rem;
+}
+
+.folder-card-main {
+  flex: 1;
+  min-width: 0;
+}
+
+.folder-card-grid .folder-card-main {
+  width: 100%;
+}
+
+.folder-card-name {
+  font-weight: 700;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.folder-card-meta {
+  font-size: 0.74rem;
+  color: var(--text-muted);
+  margin-top: 2px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.folder-card-actions {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  flex-shrink: 0;
+}
+
+.folder-card-grid .folder-card-actions {
+  margin-top: 8px;
+  width: 100%;
+  justify-content: flex-end;
+}
+
+.folder-card-pin,
+.folder-card-edit,
+.folder-card-delete {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  border: none;
+  border-radius: 50%;
+  background: none;
+  color: var(--text-muted);
+  cursor: pointer;
+}
+
+.folder-card-pin:hover,
+.folder-card-edit:hover {
+  background: var(--chip-bg);
+  color: var(--accent);
+}
+
+.folder-card-pin.active {
+  color: var(--folder-color);
+}
+
+.folder-card-delete:hover {
+  background: var(--chip-bg);
+  color: #c0392b;
+}
+
+.folder-card-chevron {
+  color: var(--text-muted);
+  margin-inline-start: 2px;
+}
+
+/* Generic modal shell (HubModal.jsx) — same backdrop as .confirm-dialog,
+   wider body for forms/pickers. */
+.hub-modal {
+  width: min(420px, 100%);
+  max-height: min(600px, 85vh);
+  display: flex;
+  flex-direction: column;
+  background: var(--bg-elevated);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.25);
+  overflow: hidden;
+}
+
+.hub-modal-wide {
+  width: min(560px, 100%);
+}
+
+.hub-modal-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 16px 18px;
+  border-bottom: 1px solid var(--border);
+  flex-shrink: 0;
+}
+
+.hub-modal-title {
+  font-weight: 700;
+  font-size: 1.05rem;
+}
+
+.hub-modal-close {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border: none;
+  border-radius: 50%;
+  background: none;
+  color: var(--text-muted);
+  cursor: pointer;
+}
+
+.hub-modal-close:hover {
+  background: var(--chip-bg);
+}
+
+.hub-modal-body {
+  padding: 18px;
+  overflow-y: auto;
+}
+
+.folder-form {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.folder-form-label {
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: var(--text-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  margin: 14px 0 6px;
+}
+
+.folder-form-error {
+  color: #c0392b;
+  font-size: 0.86rem;
+  margin: 0 0 8px;
+}
+
+.folder-color-row,
+.folder-emoji-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.folder-color-swatch {
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  border: 2px solid transparent;
+  cursor: pointer;
+  padding: 0;
+}
+
+.folder-color-swatch.active {
+  border-color: var(--text);
+  box-shadow: 0 0 0 2px var(--bg-elevated) inset;
+}
+
+.folder-emoji-swatch {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: var(--bg-elevated);
+  font-size: 1.05rem;
+  cursor: pointer;
+}
+
+.folder-emoji-swatch.active {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.folder-form-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+  margin-top: 18px;
+}
+
+.move-sheet-list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.move-sheet-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 16px;
+  border: none;
+  border-radius: 8px;
+  background: none;
+  color: var(--text);
+  text-align: left;
+  font-size: 0.92rem;
+  cursor: pointer;
+}
+
+.move-sheet-row:hover {
+  background: var(--chip-bg);
+}
+
+.move-sheet-row.active {
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-weight: 600;
+}
+
+.move-sheet-row-emoji {
+  flex-shrink: 0;
+}
+
+.mykitab-move-btn {
+  flex-shrink: 0;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  border: 1px solid var(--border);
+  background: var(--bg-elevated);
+  color: var(--text-muted);
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.mykitab-move-btn:hover {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.mykitab-note-card-top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+@media (max-width: 480px) {
+  .hub-folder-grid {
+    grid-template-columns: repeat(auto-fill, minmax(120px, 1fr));
+  }
+}
